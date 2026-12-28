@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Prospecção Gringa — Painel Administrativo</title>
+  <style>
+    :root { --bg:#090d16; --card:#111827; --card2:#1e293b; --line:#263244; --txt:#f1f5f9; --muted:#94a3b8; --blue:#38bdf8; --green:#22c55e; --amber:#f59e0b; --red:#ef4444; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--txt); padding:22px; line-height:1.45; }
+    .wrap { max-width:1400px; margin:0 auto; }
+    header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px; }
+    header h1 { font-size:21px; letter-spacing:-.01em; }
+    header small { color:var(--muted); display:block; font-size:13px; margin-top:2px; }
+    .hdr-right { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+    .btn { background:var(--card2); color:var(--txt); border:1px solid var(--line); padding:8px 13px; border-radius:8px; cursor:pointer; font-size:13px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:6px; transition:border-color .15s, opacity .15s; }
+    .btn:hover { border-color:var(--blue); }
+    .btn:disabled { opacity:.55; cursor:wait; }
+    .btn.primary { background:#0284c7; border-color:#0284c7; color:#fff; }
+    .btn.success { background:#16a34a; border-color:#16a34a; color:#fff; }
+    .btn.sm { padding:5px 9px; font-size:12px; }
+    .chips-box { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:15px 16px; margin-bottom:16px; }
+    .chips-head { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px; }
+    .chips-head h2 { font-size:13px; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; }
+    .chip-form { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+    .chips { display:flex; flex-direction:column; gap:10px; }
+    .chip-card { background:linear-gradient(135deg,#0f172a,#162033); border:1px solid var(--line); border-radius:10px; padding:12px 15px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; }
+    .chip-info { display:flex; align-items:center; gap:12px; }
+    .chip-seq { width:28px; height:28px; border-radius:8px; background:var(--card2); border:1px solid var(--line); display:flex; align-items:center; justify-content:center; font-weight:800; font-size:12px; color:var(--blue); }
+    .chip-card strong { font-size:14px; display:block; }
+    .chip-card small { color:var(--muted); font-size:12px; }
+    .chip-actions { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+    .pair-box { display:flex; align-items:center; gap:8px; background:rgba(245,158,11,.12); border:1px solid rgba(245,158,11,.45); padding:5px 10px; border-radius:8px; }
+    .pair-code { font-family:ui-monospace,monospace; font-size:17px; font-weight:800; letter-spacing:2px; color:#fbbf24; }
+    .qr-box { display:flex; align-items:center; gap:10px; background:#fff; color:#0f172a; padding:6px 10px; border-radius:10px; border:2px solid var(--amber); }
+    .qr-box img { width:110px; height:110px; display:block; cursor:zoom-in; }
+    .qr-box small { color:#334155 !important; font-size:11px; max-width:130px; line-height:1.3; display:block; }
+    .dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:6px; background:var(--muted); }
+    .dot.ok { background:var(--green); box-shadow:0 0 8px rgba(34,197,94,.6); }
+    .dot.warn { background:var(--amber); }
+    .dot.err { background:var(--red); }
+    .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin-bottom:16px; }
+    .kpi { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+    .kpi span { font-size:12px; color:var(--muted); display:block; }
+    .kpi strong { font-size:26px; display:block; margin-top:4px; }
+    .kpi small { font-size:11px; color:var(--muted); }
+    .panels { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px; }
+    @media (max-width:900px){ .panels { grid-template-columns:1fr; } }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; }
+    .card h2 { font-size:12px; margin-bottom:10px; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; }
+    .tabs { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+    .tab { background:var(--bg); color:var(--muted); border:1px solid var(--line); padding:6px 12px; border-radius:999px; font-size:12px; font-weight:600; cursor:pointer; }
+    .tab.active { background:rgba(56,189,248,.16); color:var(--blue); border-color:var(--blue); }
+    .filters { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:14px; }
+    input, select { background:var(--card2); color:var(--txt); border:1px solid var(--line); border-radius:8px; padding:8px 11px; font-size:13px; }
+    input[type="search"] { min-width:240px; flex:1; }
+    label.chk { display:inline-flex; align-items:center; gap:6px; font-size:13px; color:var(--muted); cursor:pointer; }
+    .tbl-wrap { overflow-x:auto; }
+    table { width:100%; border-collapse:collapse; font-size:13px; }
+    th, td { text-align:left; padding:10px 8px; border-bottom:1px solid var(--line); white-space:nowrap; }
+    td.wrap-cell { white-space:normal; min-width:190px; }
+    th { color:var(--muted); font-weight:600; font-size:11px; text-transform:uppercase; letter-spacing:.04em; }
+    tbody tr { cursor:pointer; }
+    tbody tr:hover { background:rgba(56,189,248,.07); }
+    .badge { display:inline-block; padding:3px 9px; border-radius:999px; font-size:11px; font-weight:700; background:var(--card2); }
+    .st-APROVADO { background:rgba(34,197,94,.2); color:#4ade80; }
+    .st-INTERESSADO { background:rgba(245,158,11,.2); color:#fbbf24; }
+    .st-ZAP_ENVIADO,.st-FOLLOWUP_ENVIADO,.st-RESPONDEU { background:rgba(56,189,248,.18); color:#38bdf8; }
+    .st-OPT_OUT,.st-FALHA_ENVIO,.st-TELEFONE_INVALIDO { background:rgba(239,68,68,.18); color:#f87171; }
+    .st-SEM_WHATSAPP,.st-NAO_INTERESSADO { color:var(--muted); }
+    .bar { height:5px; background:var(--card2); border-radius:99px; overflow:hidden; margin-top:4px; width:72px; }
+    .bar > i { display:block; height:100%; background:var(--blue); }
+    .pager { display:flex; justify-content:space-between; align-items:center; margin-top:14px; font-size:13px; color:var(--muted); }
+    .modal-bg { position:fixed; inset:0; background:rgba(2,6,23,.8); backdrop-filter:blur(3px); display:none; align-items:center; justify-content:center; padding:16px; z-index:50; }
+    .modal-bg.open { display:flex; }
+    .modal { background:var(--card); border:1px solid var(--line); border-radius:14px; max-width:900px; width:100%; max-height:92vh; overflow:auto; padding:24px; }
+    .modal-head { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:16px; border-bottom:1px solid var(--line); padding-bottom:12px; }
+    .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:14px; }
+    @media (max-width:700px){ .grid2 { grid-template-columns:1fr; } }
+    .box { background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:13px; font-size:13px; }
+    .box h3 { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; margin-bottom:8px; }
+    .photos { display:grid; grid-template-columns:repeat(auto-fill,minmax(125px,1fr)); gap:8px; margin-top:8px; }
+    .photos img { width:100%; height:92px; object-fit:cover; border-radius:6px; border:1px solid var(--line); cursor:zoom-in; }
+    pre.msg { white-space:pre-wrap; font-family:inherit; background:var(--card2); padding:11px; border-radius:8px; font-size:13px; margin-top:6px; }
+    textarea.msg-edit { width:100%; min-height:110px; font-family:inherit; background:var(--card2); color:var(--txt); border:1px solid var(--line); border-radius:8px; padding:11px; font-size:13px; line-height:1.45; resize:vertical; margin-top:6px; }
+    textarea.msg-edit:focus { outline:none; border-color:var(--blue); }
+    .actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; align-items:center; }
+    .toast { position:fixed; bottom:20px; right:20px; background:#0f172a; border:1px solid var(--blue); color:var(--txt); padding:10px 16px; border-radius:10px; font-size:13px; display:none; z-index:90; box-shadow:0 8px 28px rgba(0,0,0,.45); }
+    .toast.show { display:block; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Prospecção Gringa — Painel Administrativo</h1>
+      <small>Coleta, disparos multi-chip, transcrição de áudio, prévias na Cloudflare Pages e contratos PDF</small>
+    </div>
+    <div class="hdr-right">
+      <label class="chk"><input type="checkbox" id="autoRef" checked onchange="toggleAuto()" /> Atualizar a cada 15s</label>
+      <button class="btn primary" onclick="carregarTudo()">Atualizar agora</button>
+    </div>
+  </header>
+
+  <section class="chips-box">
+    <div class="chips-head">
+      <h2>Conexões WhatsApp (em sequência)</h2>
+      <form class="chip-form" onsubmit="addChip(event)">
+        <input type="text" id="cLabel" placeholder="Nome (ex: Chip 2)" style="width:150px" />
+        <input type="text" id="cPhone" placeholder="Número (opcional no QR)" style="width:190px" />
+        <button class="btn primary sm" type="submit" id="btnAddChip">+ Conectar WhatsApp (QR)</button>
+      </form>
+    </div>
+    <div class="chips" id="chipsBar"></div>
+  </section>
+  <section class="kpis" id="kpis"></section>
+
+  <section class="panels">
+    <div class="card"><h2>Funil por País</h2><div class="tbl-wrap"><table id="tblPais"></table></div></div>
+    <div class="card"><h2>Funil por Nicho</h2><div class="tbl-wrap"><table id="tblNicho"></table></div></div>
+  </section>
+
+  <section class="card">
+    <div class="tabs" id="tabs">
+      <button class="tab active" data-st="" onclick="setTab(this)">Todos</button>
+      <button class="tab" data-st="APROVADO,INTERESSADO" onclick="setTab(this)">🔥 Quentes &amp; Aprovados</button>
+      <button class="tab" data-st="RESPONDEU,INTERESSADO,APROVADO,NAO_INTERESSADO" onclick="setTab(this)">💬 Responderam</button>
+      <button class="tab" data-st="ZAP_ENVIADO,FOLLOWUP_ENVIADO" onclick="setTab(this)">📤 Enviados</button>
+      <button class="tab" data-st="NOVO" onclick="setTab(this)">⏳ Na Fila</button>
+      <button class="tab" data-st="SEM_WHATSAPP,FALHA_ENVIO,TELEFONE_INVALIDO,OPT_OUT" onclick="setTab(this)">⚠️ Sem Zap / Outros</button>
+    </div>
+    <div class="filters">
+      <input type="search" id="fBusca" placeholder="Buscar empresa, telefone ou cidade..." oninput="debounceBusca()" />
+      <select id="fStatus" onchange="syncTab()"><option value="">Todos os status</option></select>
+      <select id="fPais" onchange="irPagina(1)">
+        <option value="">Todos os países</option>
+        <option>Brazil</option><option>Spain</option><option>Italy</option><option>Portugal</option><option>France</option><option>UK</option><option>Ireland</option><option>USA</option>
+      </select>
+      <label class="chk"><input type="checkbox" id="fVerif" onchange="irPagina(1)" /> Só verificados (com fotos/Maps)</label>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr><th>Empresa</th><th>Local</th><th>Telefone</th><th>Nota</th><th>Status</th><th>Chip</th><th>Entrega</th></tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+    <div class="pager">
+      <span id="pagInfo"></span>
+      <div style="display:flex;gap:8px">
+        <button class="btn sm" onclick="mudarPag(-1)">Anterior</button>
+        <button class="btn sm" onclick="mudarPag(1)">Próxima</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="modal-bg" id="modalBg" onclick="if(event.target===this)fecharModal()">
+  <div class="modal" id="modalBody"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+let pagina = 1, totalPaginas = 1, statuses = [], chipsAtuais = [], leadAtual = null, timerBusca, timerAuto;
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtData = (d) => d ? new Date(d).toLocaleString('pt-BR', { dateStyle:'short', timeStyle:'short' }) : '—';
+function toast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2800); }
+async function copiar(txt, label) {
+  const texto = String(txt ?? '');
+  if (!texto) { toast('Nada para copiar.'); return; }
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(texto);
+      toast(label + ' copiado!');
+      return;
+    }
+  } catch {}
+  const ta = document.createElement('textarea');
+  ta.value = texto;
+  ta.setAttribute('readonly', '');
+  ta.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0;';
+  document.body.appendChild(ta);
+  ta.focus();
+  ta.select();
+  ta.setSelectionRange(0, texto.length);
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch {}
+  document.body.removeChild(ta);
+  toast(ok ? (label + ' copiado!') : 'Não foi possível copiar — selecione o texto manualmente.');
+}
+
+async function api(url, opts) {
+  const r = await fetch(url, opts);
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error || 'Erro na requisição');
+  return data;
+}
+
+function renderChips(r) {
+  const chips = r.chipsEstado || [];
+  chipsAtuais = chips;
+  if (!chips.length) {
+    document.getElementById('chipsBar').innerHTML = `<div class="chip-card"><div><strong><span class="dot"></span>Nenhum WhatsApp configurado ainda</strong><small>Informe o número acima com DDI (ex: 5561999999999) e clique em Conectar WhatsApp.</small></div></div>`;
+    return;
+  }
+  const precisaRapido = chips.some(c => c.status === 'INICIANDO' || c.status === 'PAREANDO' || c.status === 'QR_CODE');
+  ajustarRitmoAuto(precisaRapido);
+
+  document.getElementById('chipsBar').innerHTML = chips.map(c => {
+    const cls = c.status === 'CONECTADO' ? 'ok' : ((c.status === 'PAREANDO' || c.status === 'QR_CODE' || c.status === 'INICIANDO') ? 'warn' : (c.status === 'PAUSADO' ? '' : 'err'));
+    const statusTxt = c.status === 'QR_CODE' ? 'ESCANEIE O QR CODE' : (c.status === 'PAREANDO' ? 'AGUARDANDO CÓDIGO' : c.status);
+    const numTxt = /^\d+$/.test(c.phone || '') ? `+${c.phone}` : (c.phone || 'Aguardando QR');
+    return `<div class="chip-card">
+      <div class="chip-info">
+        <div class="chip-seq">#${c.ordem}</div>
+        <div>
+          <strong><span class="dot ${cls}"></span>${esc(c.label)} · ${esc(numTxt)}</strong>
+          <small>${esc(statusTxt)} · 🇧🇷 ${c.enviadosHojeBrasil || 0}/${r.limiteDiarioBrasil || 30} · 🌍 ${c.enviadosHojeGringo || 0}/${r.limiteDiario} · ${fmtData(c.atualizadoEm)}${c.erro ? ' · ' + esc(c.erro) : ''}</small>
+        </div>
+      </div>
+      <div class="chip-actions">
+        ${c.qrDataUrl ? `<div class="qr-box"><img src="${c.qrDataUrl}" onclick="ampliarQr('${c.qrDataUrl}','${esc(c.label)}')" title="Clique para ampliar" /><small><strong>Escaneie no WhatsApp</strong>Aparelhos conectados &gt; Conectar aparelho</small></div>` : ''}
+        ${c.pairingCode ? `<div class="pair-box"><span class="pair-code">${esc(c.pairingCode)}</span><button class="btn sm" onclick="copiar('${esc(c.pairingCode)}','Código')">Copiar</button></div>` : ''}
+        <button class="btn sm" onclick="toggleChip('${esc(c.id)}', ${!c.active})">${c.active ? 'Pausar' : 'Ativar'}</button>
+        <button class="btn sm" onclick="reconectarChip('${esc(c.id)}', false)">Reconectar</button>
+        <button class="btn sm" onclick="reconectarChip('${esc(c.id)}', true, 'qr')" title="Apaga a sessão e gera um novo QR Code">Novo QR</button>
+        ${/^\d+$/.test(c.phone || '') ? `<button class="btn sm" onclick="reconectarChip('${esc(c.id)}', true, 'codigo')" title="Gerar código numérico de 8 dígitos">Usar Código</button>` : ''}
+        <button class="btn sm" style="color:#f87171" onclick="removerChip('${esc(c.id)}','${esc(c.label)}')">Remover</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function ampliarQr(src, label) {
+  document.getElementById('modalBody').innerHTML = `<div class="modal-head"><h2>QR Code — ${esc(label)}</h2><button class="btn sm" onclick="fecharModal()">Fechar</button></div><div style="text-align:center;background:#fff;padding:24px;border-radius:12px"><img src="${src}" style="width:280px;height:280px" /><p style="color:#0f172a;margin-top:10px;font-size:14px">No WhatsApp: <strong>Aparelhos conectados &gt; Conectar aparelho</strong></p></div>`;
+  document.getElementById('modalBg').classList.add('open');
+}
+
+async function addChip(e) {
+  e.preventDefault();
+  const btn = document.getElementById('btnAddChip');
+  btn.disabled = true;
+  try {
+    await api('/api/chips', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ label: document.getElementById('cLabel').value, phone: document.getElementById('cPhone').value, metodo: 'qr' }) });
+    document.getElementById('cLabel').value = '';
+    document.getElementById('cPhone').value = '';
+    toast('Chip adicionado! Gerando QR Code...');
+    await carregarResumo();
+  } catch (err) { alert(err.message); }
+  btn.disabled = false;
+}
+
+async function toggleChip(id, active) {
+  await api('/api/chips/' + encodeURIComponent(id), { method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ active }) });
+  toast(active ? 'Chip ativado!' : 'Chip pausado!');
+  await carregarResumo();
+}
+
+async function reconectarChip(id, novaSessao, metodo = 'qr') {
+  if (novaSessao && !confirm('Isso apaga a sessão atual deste chip para gerar um novo pareamento. Continuar?')) return;
+  await api('/api/chips/' + encodeURIComponent(id) + '/reconectar', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ novaSessao, metodo }) });
+  toast(novaSessao ? (metodo === 'codigo' ? 'Gerando código numérico...' : 'Gerando novo QR Code...') : 'Reconectando chip...');
+  await carregarResumo();
+}
+
+async function removerChip(id, label) {
+  if (!confirm(`Remover "${label}" e apagar a sessão dele?`)) return;
+  await api('/api/chips/' + encodeURIComponent(id), { method:'DELETE' });
+  toast('Chip removido!');
+  await carregarResumo();
+}
+
+async function carregarResumo() {
+  const r = await api('/api/resumo');
+  statuses = r.statuses;
+  const sel = document.getElementById('fStatus');
+  const atual = sel.value;
+  sel.length = 1;
+  statuses.forEach(s => sel.add(new Option(`${s} (${r.status[s] || 0})`, s)));
+  sel.value = atual;
+
+  renderChips(r);
+
+  const st = r.status;
+  const kpis = [
+    ['Total de Leads', r.total, `${r.verificados} verificados com Maps`],
+    ['Na Fila (NOVO)', st.NOVO || 0, 'prontos para disparo'],
+    ['Enviados Hoje', r.enviadosHoje, `🇧🇷 ${r.limiteDiarioBrasil || 30} BR + 🌍 ${r.limiteDiario} gringos / chip`],
+    ['Em Conversa / Env.', (st.ZAP_ENVIADO||0)+(st.FOLLOWUP_ENVIADO||0)+(st.RESPONDEU||0), `${st.FOLLOWUP_ENVIADO||0} com follow-up`],
+    ['Interessados 🔥', st.INTERESSADO || 0, 'aguardando fechamento'],
+    ['Aprovados 💰', st.APROVADO || 0, 'contrato PDF gerado'],
+  ];
+  document.getElementById('kpis').innerHTML = kpis.map(([t,v,s]) =>
+    `<div class="kpi"><span>${t}</span><strong>${v}</strong><small>${esc(s)}</small></div>`
+  ).join('');
+
+  const renderFunil = (el, rows) => {
+    document.getElementById(el).innerHTML =
+      '<thead><tr><th>Nome</th><th>Leads</th><th>Contat.</th><th>Resp.</th><th>Taxa</th><th>Quentes</th><th>Aprov.</th></tr></thead><tbody>' +
+      rows.slice(0, 8).map(x => {
+        const pct = x.contatados ? Math.round((x.responderam / x.contatados) * 100) : 0;
+        return `<tr><td>${esc(x.nome)}</td><td>${x.leads}</td><td>${x.contatados}</td><td>${x.responderam}</td><td>${pct}%<div class="bar"><i style="width:${pct}%"></i></div></td><td>${x.interessados}</td><td>${x.aprovados}</td></tr>`;
+      }).join('') + '</tbody>';
+  };
+  renderFunil('tblPais', r.funilPais);
+  renderFunil('tblNicho', r.funilNicho);
+}
+
+async function carregarLeads() {
+  const qs = new URLSearchParams({
+    page: pagina,
+    status: document.getElementById('fStatus').value,
+    country: document.getElementById('fPais').value,
+    q: document.getElementById('fBusca').value,
+    verified: document.getElementById('fVerif').checked ? '1' : '0',
+  });
+  const d = await api('/api/leads?' + qs);
+  totalPaginas = d.pages;
+  document.getElementById('pagInfo').textContent = `Página ${d.page} de ${d.pages} (${d.total} leads)`;
+  document.getElementById('tbody').innerHTML = d.items.map(l => {
+    const links = [
+      l.previewUrl ? `<a class="btn sm" onclick="event.stopPropagation()" href="${esc(l.previewUrl)}" target="_blank">Site</a>` : (l.previewDir ? `<a class="btn sm" onclick="event.stopPropagation()" href="/previas/${esc(l.id)}/" target="_blank">Prévia</a>` : ''),
+      l.contractPath ? `<a class="btn sm" onclick="event.stopPropagation()" href="/contratos/${esc(l.id)}/contrato.pdf" target="_blank">PDF</a>` : '',
+    ].filter(Boolean).join(' ');
+    return `<tr onclick="abrirLead('${esc(l.id)}')">
+      <td class="wrap-cell"><strong>${esc(l.name)}</strong><br><small style="color:var(--muted)">${esc(l.category || l.niche || '')}</small></td>
+      <td>${esc(l.location || '—')}, ${esc(l.country || '—')}</td>
+      <td>${esc(l.phone)}</td>
+      <td>${l.rating ? `⭐ ${l.rating} (${l.reviews||0})` : '—'}</td>
+      <td><span class="badge st-${esc(l.status)}">${esc(l.status)}</span></td>
+      <td>${esc(l.sentByChip || '—')}</td>
+      <td>${links || '—'}</td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="7" style="color:var(--muted)">Nenhum lead encontrado.</td></tr>';
+}
+
+async function abrirLead(id) {
+  const l = await api('/api/leads/' + id);
+  leadAtual = l;
+  const fotos = (l.localPhotos?.length ? l.localPhotos : (l.photos || [])).map(u => `<a href="${esc(u)}" target="_blank"><img src="${esc(u)}" loading="lazy" /></a>`).join('');
+  const opts = statuses.map(s => `<option ${s===l.status?'selected':''}>${s}</option>`).join('');
+  const wa = `https://wa.me/${l.phone.replace(/\D/g,'')}`;
+  document.getElementById('modalBody').innerHTML = `
+    <div class="modal-head">
+      <div>
+        <h2>${esc(l.name)}</h2>
+        <small style="color:var(--muted)">${esc(l.location||'')}, ${esc(l.country||'')} · ${esc(l.phone)} (${esc(l.phoneType||'')}) · Fuso: ${esc(l.timezone||'—')}</small>
+      </div>
+      <div style="display:flex;gap:8px">
+        <a class="btn sm success" href="${wa}" target="_blank">Abrir WhatsApp</a>
+        <button class="btn sm" onclick="fecharModal()">Fechar</button>
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="box">
+        <h3>Detalhes do Cliente</h3>
+        <div>Status: <select id="mStatus">${opts}</select> <button class="btn sm" onclick="salvarStatus('${l.id}')">Salvar</button></div>
+        <div style="margin-top:8px">Chip: <strong>${esc(l.sentByChip||'—')}</strong> · Tentativas: ${l.attempts}</div>
+        <div>1º envio: ${fmtData(l.sentAt)} · Follow-up: ${fmtData(l.followUpSentAt)}</div>
+        <div>Resposta: ${fmtData(l.repliedAt)} (${esc(l.replyIntent||'—')})</div>
+        ${l.address ? `<div>Endereço: ${esc(l.address)}</div>` : ''}
+        ${l.mapsUrl ? `<div style="margin-top:6px"><a href="${esc(l.mapsUrl)}" target="_blank" style="color:var(--blue)">Ver no Google Maps ↗</a></div>` : ''}
+        ${l.lastError ? `<div style="color:var(--red);margin-top:6px">Erro: ${esc(l.lastError)}</div>` : ''}
+      </div>
+      <div class="box">
+        <h3>Prévia Online &amp; Contrato PDF</h3>
+        <div class="actions">
+          <select id="mTpl" title="Escolha o visual do site">
+            <option value="auto">Template: Automático</option>
+            <option value="editorial">1 · Editorial Dark</option>
+            <option value="modern">2 · Clean Studio (Claro)</option>
+            <option value="bold">3 · Trade Pro (Conversão)</option>
+          </select>
+          <button class="btn sm primary" onclick="gerarPrevia('${l.id}', this)">${l.previewUrl ? 'Atualizar Prévia' : 'Gerar e Publicar Prévia'}</button>
+          ${l.previewUrl ? `<a class="btn sm" href="${esc(l.previewUrl)}" target="_blank">Abrir Site</a> <button class="btn sm" onclick="copiar('${esc(l.previewUrl)}','Link da prévia')">Copiar link</button>` : ''}
+          ${l.previewDir ? `<a class="btn sm" href="/previas/${esc(l.id)}/" target="_blank">Prévia Local</a>` : ''}
+        </div>
+        <div class="actions">
+          <input type="text" id="mDom" placeholder="Domínio (ex: empresa.com)" style="flex:1" />
+          <button class="btn sm success" onclick="gerarContratoBtn('${l.id}', this)">Gerar PDF</button>
+          ${l.contractPath ? `<a class="btn sm" href="/contratos/${esc(l.id)}/contrato.pdf" target="_blank">Abrir PDF</a>` : ''}
+        </div>
+      </div>
+    </div>
+    ${l.firstMessage ? `<div class="box" style="margin-bottom:10px"><h3>1ª Mensagem Enviada</h3><pre class="msg">${esc(l.firstMessage)}</pre></div>` : ''}
+    ${l.lastReply ? `<div class="box" style="margin-bottom:10px"><h3>Resposta do Cliente</h3><pre class="msg">${esc(l.lastReply)}</pre></div>` : ''}
+    <div class="box" style="margin-bottom:10px">
+      <h3>${l.suggestedReply ? 'Sugestão de Resposta da IA (editável)' : 'Enviar Mensagem pelo WhatsApp'}</h3>
+      <textarea class="msg-edit" id="mSug" placeholder="Escreva ou edite a mensagem para o cliente...">${esc(l.suggestedReply || '')}</textarea>
+      <div class="actions">
+        <button class="btn sm" type="button" onclick="copiar(document.getElementById('mSug').value,'Resposta')">📋 Copiar resposta</button>
+        <select id="mChipEnvio" title="Chip que vai enviar">${chipsOpcoes(l.sentByChip)}</select>
+        ${l.contractPath ? `<label class="chk"><input type="checkbox" id="mAnexarPdf" /> Anexar contrato PDF</label>` : ''}
+        <button class="btn sm success" type="button" onclick="enviarResposta('${l.id}', this)">📤 Enviar pelo WhatsApp</button>
+      </div>
+    </div>
+    ${fotos ? `<div class="box"><h3>Fotos Capturadas</h3><div class="photos">${fotos}</div></div>` : ''}
+  `;
+  document.getElementById('modalBg').classList.add('open');
+}
+
+function fecharModal() { document.getElementById('modalBg').classList.remove('open'); }
+function setTab(btn) {
+  document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('fStatus').value = btn.dataset.st;
+  irPagina(1);
+}
+function syncTab() {
+  const v = document.getElementById('fStatus').value;
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.st === v));
+  irPagina(1);
+}
+function chipsOpcoes(preferido) {
+  const conectados = chipsAtuais.filter(c => c.status === 'CONECTADO');
+  if (!conectados.length) return '<option value="">Nenhum chip conectado</option>';
+  return conectados.map(c => `<option value="${esc(c.id)}" ${c.id === preferido ? 'selected' : ''}>${esc(c.label)} (+${esc(c.phone)})</option>`).join('');
+}
+async function enviarResposta(id, btn) {
+  const nome = leadAtual?.name || 'este cliente';
+  const texto = (document.getElementById('mSug')?.value || '').trim();
+  if (!texto) { toast('Digite uma mensagem antes de enviar.'); return; }
+  const chipId = document.getElementById('mChipEnvio')?.value || '';
+  if (!chipId) { alert('Nenhum chip WhatsApp conectado no momento.'); return; }
+  const enviarContrato = !!document.getElementById('mAnexarPdf')?.checked;
+  if (!confirm(`Enviar esta mensagem para "${nome}" pelo WhatsApp (chip ${chipId})${enviarContrato ? ' + Contrato PDF' : ''}?`)) return;
+  const orig = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Enviando...';
+  try {
+    const r = await api('/api/leads/' + encodeURIComponent(id) + '/responder', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ texto, chipId, enviarContrato }),
+    });
+    toast(`✅ Enviada pelo chip ${r.chipId}!`);
+    await carregarTudo();
+  } catch (e) {
+    alert('Erro ao enviar: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = orig;
+  }
+}
+async function salvarStatus(id) { await api('/api/leads/' + id, { method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ status: document.getElementById('mStatus').value }) }); toast('Status atualizado'); await carregarTudo(); await abrirLead(id); }
+async function gerarPrevia(id, btn) { const template = document.getElementById('mTpl')?.value || 'auto'; btn.disabled=true; btn.textContent='Gerando...'; try { await api('/api/leads/'+id+'/previa', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ template })}); toast('Prévia pronta!'); await carregarTudo(); await abrirLead(id); } catch(e){ alert(e.message); btn.disabled=false; } }
+async function gerarContratoBtn(id, btn) { btn.disabled=true; btn.textContent='Gerando PDF...'; try { await api('/api/leads/'+id+'/contrato', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ dominio: document.getElementById('mDom').value })}); toast('Contrato PDF pronto!'); await carregarTudo(); await abrirLead(id); } catch(e){ alert(e.message); btn.disabled=false; } }
+function irPagina(p) { pagina = p; carregarLeads(); }
+function mudarPag(d) { const n = pagina + d; if (n >= 1 && n <= totalPaginas) irPagina(n); }
+function debounceBusca() { clearTimeout(timerBusca); timerBusca = setTimeout(() => irPagina(1), 250); }
+async function carregarTudo() { await Promise.all([carregarResumo(), carregarLeads()]); }
+let intervaloAutoMs = 15000;
+function ajustarRitmoAuto(rapido) {
+  const novo = rapido ? 4000 : 15000;
+  if (novo !== intervaloAutoMs) { intervaloAutoMs = novo; toggleAuto(); }
+}
+function toggleAuto() { clearInterval(timerAuto); if (document.getElementById('autoRef').checked) timerAuto = setInterval(carregarTudo, intervaloAutoMs); }
+carregarTudo();
+toggleAuto();
+</script>
+</body>
+</html>

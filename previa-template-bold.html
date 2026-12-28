@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="{{LANG}}">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{TITLE}}</title>
+  <meta name="description" content="{{SUBHEADLINE}}" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --primary: {{PRIMARY}};
+      --primary-dark: {{PRIMARY_DARK}};
+      --accent: {{ACCENT}};
+      --primary-soft: {{PRIMARY_SOFT}};
+      --navy: #0c1324;
+      --navy-2: #16213c;
+      --ink: #0f172a;
+      --muted: #475569;
+      --bg: #ffffff;
+      --surface: #f1f5f9;
+      --border: #dbe3ee;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; color: var(--ink); background: var(--bg); line-height: 1.6; -webkit-font-smoothing: antialiased; }
+    h1, h2, h3, .brand { font-family: 'Space Grotesk', 'Inter', sans-serif; letter-spacing: -.025em; }
+    a { color: inherit; text-decoration: none; }
+    img { max-width: 100%; display: block; }
+    .container { max-width: 1180px; margin: 0 auto; padding: 0 22px; }
+
+    /* Top Ribbon */
+    .ribbon { background: var(--primary); color: #fff; font-size: 13px; font-weight: 600; padding: 9px 0; }
+    .ribbon-in { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+
+    /* Navbar */
+    .nav { position: sticky; top: 0; z-index: 40; background: #fff; border-bottom: 2px solid var(--surface); box-shadow: 0 6px 20px rgba(12,19,36,.05); }
+    .nav-in { height: 74px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .brand { display: flex; align-items: center; gap: 11px; font-weight: 700; font-size: 19px; }
+    .brand-mark { width: 40px; height: 40px; border-radius: 10px; background: var(--navy); color: var(--accent); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 16px; flex-shrink: 0; }
+    .nav-links { display: flex; gap: 26px; font-size: 14px; font-weight: 600; color: var(--muted); }
+    .nav-links a:hover { color: var(--primary); }
+
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 22px; border-radius: 10px; font-weight: 700; font-size: 14px; transition: transform .16s, background .16s, box-shadow .16s; cursor: pointer; border: none; font-family: inherit; }
+    .btn-primary { background: var(--primary); color: #fff; box-shadow: 0 10px 22px rgba(0,0,0,.16); }
+    .btn-primary:hover { background: var(--primary-dark); transform: translateY(-1px); }
+    .btn-wa { background: #16a34a; color: #fff; box-shadow: 0 10px 22px rgba(22,163,74,.28); }
+    .btn-wa:hover { background: #15803d; transform: translateY(-1px); }
+    .btn-outline { background: #fff; color: var(--ink); border: 2px solid var(--border); }
+    .btn-outline:hover { border-color: var(--primary); color: var(--primary); }
+    .btn-lg { padding: 15px 26px; font-size: 15px; }
+
+    /* High-Conversion Split Hero with Live Quote Widget */
+    .hero {
+      position: relative;
+      background: linear-gradient(135deg, var(--navy) 0%, var(--navy-2) 100%);
+      color: #fff;
+      padding: 66px 0 74px;
+      overflow: hidden;
+    }
+    .hero::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background-image: linear-gradient(rgba(255,255,255,.04) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.04) 1px, transparent 1px);
+      background-size: 44px 44px;
+      pointer-events: none;
+    }
+    .hero-grid { position: relative; z-index: 2; display: grid; grid-template-columns: 1.15fr .85fr; gap: 44px; align-items: center; }
+    .hero-tag { display: inline-flex; align-items: center; gap: 8px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.18); padding: 6px 14px; border-radius: 8px; font-size: 13px; font-weight: 700; color: #fde68a; margin-bottom: 18px; }
+    .hero h1 { font-size: clamp(34px, 4.6vw, 54px); line-height: 1.08; margin-bottom: 18px; }
+    .hero p.lead { font-size: 17px; color: #cbd5e1; margin-bottom: 26px; max-width: 560px; }
+    .hero-cta { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 26px; }
+    .hero-checks { display: flex; flex-wrap: wrap; gap: 18px; font-size: 13.5px; color: #e2e8f0; font-weight: 600; }
+    .hero-checks span { display: inline-flex; align-items: center; gap: 7px; }
+    .hero-checks i { color: #4ade80; font-style: normal; font-weight: 800; }
+
+    /* Live Quote Card in Hero */
+    .quote-box { background: #fff; color: var(--ink); border-radius: 20px; padding: 28px; box-shadow: 0 28px 60px rgba(0,0,0,.42); border-top: 5px solid var(--accent); }
+    .quote-thumb { width: 100%; height: 155px; border-radius: 12px; overflow: hidden; margin-bottom: 18px; position: relative; background: var(--surface); }
+    .quote-thumb img { width: 100%; height: 100%; object-fit: cover; cursor: zoom-in; }
+    .quote-thumb .qbadge { position: absolute; bottom: 10px; left: 10px; background: rgba(12,19,36,.88); color: #fff; padding: 5px 11px; border-radius: 8px; font-size: 12px; font-weight: 700; }
+    .quote-box h3 { font-size: 20px; margin-bottom: 6px; }
+    .quote-box p { font-size: 13.5px; color: var(--muted); margin-bottom: 16px; }
+    .q-fields { display: grid; gap: 11px; }
+    .q-fields select, .q-fields input { width: 100%; padding: 12px 14px; border-radius: 10px; border: 1.5px solid var(--border); font-family: inherit; font-size: 14px; background: #f8fafc; color: var(--ink); }
+    .q-fields select:focus, .q-fields input:focus { outline: none; border-color: var(--primary); background: #fff; }
+
+    /* Bold Trust Strip */
+    .trust-strip { background: var(--surface); border-bottom: 1px solid var(--border); padding: 30px 0; }
+    .trust-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+    .trust-item { background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 20px; display: flex; gap: 14px; align-items: flex-start; }
+    .trust-ic { width: 42px; height: 42px; border-radius: 10px; background: var(--navy); color: var(--accent); font-family: 'Space Grotesk', sans-serif; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .trust-item strong { display: block; font-size: 15px; margin-bottom: 3px; }
+    .trust-item p { font-size: 13.5px; color: var(--muted); }
+
+    /* Sections */
+    section.sec { padding: 78px 0; }
+    section.sec.alt { background: var(--surface); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+    .sec-head { max-width: 660px; margin-bottom: 40px; }
+    .eyebrow { display: inline-block; background: var(--primary-soft); color: var(--primary-dark); font-weight: 800; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; padding: 5px 12px; border-radius: 6px; margin-bottom: 12px; }
+    .sec-head h2 { font-size: clamp(28px, 3.2vw, 40px); line-height: 1.12; margin-bottom: 10px; }
+    .sec-head p { color: var(--muted); font-size: 16px; }
+
+    /* Bold Services */
+    .srv-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+    .srv-card { background: #fff; border: 2px solid var(--border); border-radius: 16px; padding: 26px; transition: border-color .18s, transform .18s, box-shadow .18s; }
+    .srv-card:hover { border-color: var(--primary); transform: translateY(-3px); box-shadow: 0 16px 34px rgba(12,19,36,.08); }
+    .srv-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+    .srv-check { width: 32px; height: 32px; border-radius: 8px; background: var(--primary); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; flex-shrink: 0; }
+    .srv-card h3 { font-size: 18px; }
+    .srv-card p { font-size: 14px; color: var(--muted); }
+
+    /* Gallery */
+    .gal-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .gal-item { border-radius: 14px; overflow: hidden; aspect-ratio: 4/3; border: 2px solid var(--border); cursor: zoom-in; background: #fff; }
+    .gal-item img { width: 100%; height: 100%; object-fit: cover; transition: transform .35s; }
+    .gal-item:hover img { transform: scale(1.05); }
+
+    /* Process */
+    .proc-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+    .proc-card { background: var(--navy); color: #fff; border-radius: 18px; padding: 28px; position: relative; }
+    .proc-step { display: inline-flex; width: 36px; height: 36px; border-radius: 9px; background: var(--primary); color: #fff; align-items: center; justify-content: center; font-family: 'Space Grotesk', sans-serif; font-weight: 700; margin-bottom: 14px; }
+    .proc-card h3 { font-size: 18px; margin-bottom: 8px; }
+    .proc-card p { font-size: 14px; color: #cbd5e1; }
+
+    /* About */
+    .about-grid { display: grid; grid-template-columns: 1.1fr .9fr; gap: 40px; align-items: center; }
+    .about-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .stat { background: #fff; border: 2px solid var(--border); border-radius: 16px; padding: 22px; }
+    .stat strong { font-family: 'Space Grotesk', sans-serif; font-size: 28px; color: var(--primary); display: block; }
+    .stat span { font-size: 13px; color: var(--muted); font-weight: 600; }
+
+    /* FAQ */
+    .faq-list { display: grid; gap: 12px; max-width: 840px; }
+    details.faq-item { background: #fff; border: 2px solid var(--border); border-radius: 14px; padding: 18px 22px; }
+    details.faq-item[open] { border-color: var(--primary); }
+    details.faq-item summary { font-weight: 700; font-size: 15.5px; cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 14px; }
+    details.faq-item summary::-webkit-details-marker { display: none; }
+    details.faq-item summary::after { content: '+'; font-size: 20px; color: var(--primary); }
+    details.faq-item[open] summary::after { content: '−'; }
+    details.faq-item p { color: var(--muted); font-size: 14.5px; margin-top: 12px; }
+
+    /* Closing Banner */
+    .cta-band { background: linear-gradient(135deg, var(--primary-dark), var(--navy)); color: #fff; border-radius: 24px; padding: 48px 42px; display: grid; grid-template-columns: 1.2fr .8fr; gap: 32px; align-items: center; }
+    .cta-band h2 { font-size: clamp(28px, 3.2vw, 38px); line-height: 1.14; margin-bottom: 12px; }
+    .cta-band p { color: #e2e8f0; margin-bottom: 24px; }
+    .c-panel { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.2); border-radius: 16px; padding: 24px; display: grid; gap: 14px; }
+    .contact-row small { color: #cbd5e1; font-size: 11px; text-transform: uppercase; letter-spacing: .07em; display: block; }
+    .contact-row strong { font-size: 16px; }
+
+    footer { padding: 36px 0 90px; text-align: center; color: var(--muted); font-size: 13.5px; border-top: 1px solid var(--border); }
+
+    .wa-fab { position: fixed; right: 22px; bottom: 24px; z-index: 45; width: 56px; height: 56px; border-radius: 50%; background: #16a34a; color: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 14px 32px rgba(22,163,74,.42); transition: transform .2s; }
+    .wa-fab:hover { transform: scale(1.08); }
+    .mob-bar { display: none; position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 2px solid var(--border); padding: 10px 14px; gap: 10px; z-index: 50; }
+    .mob-bar a { flex: 1; }
+
+    .lb { position: fixed; inset: 0; background: rgba(6,10,20,.92); display: none; align-items: center; justify-content: center; padding: 24px; z-index: 100; cursor: zoom-out; }
+    .lb.open { display: flex; }
+    .lb img { max-width: 94vw; max-height: 90vh; border-radius: 12px; }
+
+    @media (max-width: 960px) {
+      .nav-links { display: none; }
+      .hero-grid, .about-grid, .cta-band { grid-template-columns: 1fr; }
+      .trust-grid, .srv-grid, .proc-grid, .gal-grid { grid-template-columns: 1fr 1fr; }
+      .cta-band { padding: 34px 24px; }
+    }
+    @media (max-width: 600px) {
+      .hero { padding: 44px 0 54px; }
+      section.sec { padding: 54px 0; }
+      .trust-grid, .srv-grid, .proc-grid, .gal-grid { grid-template-columns: 1fr; }
+      .wa-fab { display: none; }
+      .mob-bar { display: flex; }
+    }
+  </style>
+</head>
+<body>
+  <div class="ribbon">
+    <div class="container ribbon-in">
+      <span>📍 {{LOCATION_LINE}} · ★ {{BADGE_TEXT}}</span>
+      <span>⚡ {{HIGHLIGHT_TAG}}</span>
+    </div>
+  </div>
+
+  <nav class="nav">
+    <div class="container nav-in">
+      <a class="brand" href="#">
+        <span class="brand-mark">{{INITIALS}}</span>
+        <span>{{BUSINESS_NAME}}</span>
+      </a>
+      <div class="nav-links">
+        <a href="#services">{{LBL_SERVICES}}</a>
+        {{NAV_GALLERY}}
+        <a href="#process">{{LBL_PROCESS}}</a>
+        <a href="#about">{{LBL_ABOUT}}</a>
+        <a href="#contact">{{LBL_CONTACT}}</a>
+      </div>
+      <a class="btn btn-primary" href="tel:{{PHONE_RAW}}">📞 {{PHONE_DISPLAY}}</a>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <div class="container hero-grid">
+      <div>
+        <div class="hero-tag">★ {{BADGE_TEXT}}</div>
+        <h1>{{HEADLINE}}</h1>
+        <p class="lead">{{SUBHEADLINE}}</p>
+        <div class="hero-cta">
+          <a class="btn btn-primary btn-lg" href="tel:{{PHONE_RAW}}">📞 {{CTA_TEXT}}</a>
+          <a class="btn btn-wa btn-lg" href="https://wa.me/{{WA_NUMBER}}" target="_blank" rel="noopener">WhatsApp</a>
+        </div>
+        <div class="hero-checks">
+          <span><i>✓</i> {{HIGHLIGHT_TAG}}</span>
+          <span><i>✓</i> {{LOCATION_LINE}}</span>
+        </div>
+      </div>
+
+      <div class="quote-box">
+        {{QUOTE_THUMB}}
+        <h3>{{LBL_QUOTE_TITLE}}</h3>
+        <p>{{CONTACT_SUBTITLE}}</p>
+        <form class="q-fields" onsubmit="enviarZap(event)">
+          <select id="qSrv">{{SERVICE_OPTIONS}}</select>
+          <input type="text" id="qNote" placeholder="{{CITY}} · ..." />
+          <button class="btn btn-wa btn-lg" type="submit">{{LBL_QUOTE_BTN}} →</button>
+        </form>
+      </div>
+    </div>
+  </header>
+
+  <div class="trust-strip">
+    <div class="container trust-grid">
+      {{TRUST_ITEMS}}
+    </div>
+  </div>
+
+  <section class="sec" id="services">
+    <div class="container">
+      <div class="sec-head">
+        <span class="eyebrow">{{LBL_SERVICES}}</span>
+        <h2>{{SERVICES_TITLE}}</h2>
+        <p>{{SERVICES_SUBTITLE}}</p>
+      </div>
+      <div class="srv-grid">
+        {{SERVICE_CARDS}}
+      </div>
+    </div>
+  </section>
+
+  {{GALLERY_SECTION}}
+
+  <section class="sec" id="process">
+    <div class="container">
+      <div class="sec-head">
+        <span class="eyebrow">{{LBL_PROCESS}}</span>
+        <h2>{{ABOUT_TITLE}}</h2>
+      </div>
+      <div class="proc-grid">
+        {{PROCESS_STEPS}}
+      </div>
+    </div>
+  </section>
+
+  <section class="sec alt" id="about">
+    <div class="container about-grid">
+      <div>
+        <span class="eyebrow">{{LBL_ABOUT}}</span>
+        <h2 style="font-size:clamp(28px,3.2vw,38px);line-height:1.14;margin-bottom:14px">{{BUSINESS_NAME}}</h2>
+        <p style="color:var(--muted);font-size:16px;margin-bottom:22px">{{ABOUT_TEXT}}</p>
+        {{MAPS_LINK_BTN}}
+      </div>
+      <div class="about-stats">
+        <div class="stat"><strong>{{RATING_BIG}}</strong><span>{{REVIEWS_LABEL}}</span></div>
+        <div class="stat"><strong>{{CITY}}</strong><span>{{LBL_AREA}}</span></div>
+        <div class="stat" style="grid-column:span 2"><strong>{{PHONE_DISPLAY}}</strong><span>{{LBL_PHONE}}</span></div>
+      </div>
+    </div>
+  </section>
+
+  {{FAQ_SECTION}}
+
+  <section class="sec" id="contact" style="padding-top:26px">
+    <div class="container">
+      <div class="cta-band">
+        <div>
+          <h2>{{CONTACT_TITLE}}</h2>
+          <p>{{CONTACT_SUBTITLE}}</p>
+          <div class="hero-cta" style="margin-bottom:0">
+            <a class="btn btn-primary btn-lg" href="tel:{{PHONE_RAW}}">{{LBL_CALL}}</a>
+            <a class="btn btn-wa btn-lg" href="https://wa.me/{{WA_NUMBER}}" target="_blank" rel="noopener">WhatsApp</a>
+          </div>
+        </div>
+        <div class="c-panel">
+          <div class="contact-row"><small>{{LBL_PHONE}}</small><strong>{{PHONE_DISPLAY}}</strong></div>
+          {{ADDRESS_ROW}}
+          <div class="contact-row"><small>{{LBL_AREA}}</small><strong>{{LOCATION_LINE}}</strong></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="container">
+      <strong>{{BUSINESS_NAME}}</strong> · {{FOOTER_TAGLINE}}
+    </div>
+  </footer>
+
+  <a class="wa-fab" href="https://wa.me/{{WA_NUMBER}}" target="_blank" rel="noopener" aria-label="WhatsApp">
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.47 0 .12 5.35.12 11.94c0 2.1.55 4.15 1.6 5.96L0 24l6.26-1.64a11.9 11.9 0 0 0 5.8 1.48h.01c6.59 0 11.94-5.35 11.94-11.94 0-3.19-1.24-6.19-3.49-8.42zM12.07 21.8h-.01a9.9 9.9 0 0 1-5.05-1.38l-.36-.22-3.71.97.99-3.62-.24-.37a9.86 9.86 0 0 1-1.52-5.24C2.17 6.48 6.61 2.04 12.06 2.04c2.64 0 5.12 1.03 6.99 2.9a9.82 9.82 0 0 1 2.9 6.99c0 5.45-4.44 9.87-9.88 9.87zm5.42-7.4c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.64.07-.3-.15-1.25-.46-2.39-1.47-.88-.79-1.48-1.76-1.65-2.06-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.61-.92-2.2-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.22 3.08c.15.2 2.1 3.21 5.09 4.5.71.31 1.27.49 1.7.63.71.23 1.36.2 1.88.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.42-.07-.12-.27-.2-.57-.35z"/></svg>
+  </a>
+
+  <div class="mob-bar">
+    <a class="btn btn-primary" href="tel:{{PHONE_RAW}}">{{LBL_CALL}}</a>
+    <a class="btn btn-wa" href="https://wa.me/{{WA_NUMBER}}" target="_blank" rel="noopener">WhatsApp</a>
+  </div>
+
+  <div class="lb" id="lb" onclick="this.classList.remove('open')"><img id="lbImg" alt="" /></div>
+  <script>
+    function enviarZap(e) {
+      e.preventDefault();
+      const s = document.getElementById('qSrv').value;
+      const n = document.getElementById('qNote').value.trim();
+      const msg = [s, n].filter(Boolean).join(' — ');
+      window.open('https://wa.me/{{WA_NUMBER}}?text=' + encodeURIComponent(msg), '_blank');
+    }
+    document.querySelectorAll('.gal-item img, .quote-thumb img').forEach(im => {
+      im.addEventListener('click', () => {
+        document.getElementById('lbImg').src = im.src;
+        document.getElementById('lb').classList.add('open');
+      });
+    });
+  </script>
+</body>
+</html>

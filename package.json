@@ -1,0 +1,44 @@
+{
+  "name": "prospeccao-gringa",
+  "version": "1.0.0",
+  "main": "server.js",
+  "scripts": {
+    "start": "pm2 start ecosystem.config.js",
+    "stop": "pm2 stop ecosystem.config.js",
+    "restart": "pm2 restart ecosystem.config.js",
+    "status": "pm2 status",
+    "logs": "pm2 logs --lines 100",
+    "scraper": "node server.js",
+    "scraper:teste": "node server.js --uma-vez --sem-banco",
+    "disparo": "node disparo.js",
+    "painel": "node painel.js",
+    "teste-ia": "node teste-ia.js",
+    "previa": "node gerar-previa.js",
+    "contrato": "node gerar-contrato.js",
+    "enriquecer": "node enriquecer-leads.js",
+    "relatorio": "node relatorio.js",
+    "db:push": "prisma db push",
+    "migrar-telefones": "node migrar-telefones.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": "",
+  "dependencies": {
+    "@google/genai": "^2.32.0",
+    "@prisma/client": "^5.22.0",
+    "dotenv": "^18.0.8",
+    "libphonenumber-js": "^1.13.19",
+    "puppeteer": "^24.43.1",
+    "puppeteer-extra": "^3.3.6",
+    "puppeteer-extra-plugin-stealth": "^2.11.2",
+    "qrcode": "^1.5.4",
+    "qrcode-terminal": "^0.12.0",
+    "whatsapp-web.js": "^1.34.7",
+    "wrangler": "^4.86.0"
+  },
+  "devDependencies": {
+    "pm2": "^7.1.4",
+    "prisma": "^5.22.0"
+  }
+}

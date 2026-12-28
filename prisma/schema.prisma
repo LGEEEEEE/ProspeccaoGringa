@@ -1,0 +1,57 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Lead {
+  id             String    @id @default(uuid())
+  name           String
+  phone          String    @unique // E.164, ex.: +12145550182
+  phoneType      String?   // MOBILE, FIXED_LINE, FIXED_LINE_OR_MOBILE...
+  email          String?
+  hasWebsite     Boolean   @default(false)
+  location       String?
+  country        String?
+  timezone       String?   // IANA, ex.: America/Chicago
+  niche          String?   // nicho base (plumbers, roofers...)
+  query          String?   // busca do Maps que trouxe o lead
+  rating         Float?
+  reviews        Int?
+  address        String?
+  category       String?   // categoria exibida no Maps (ex.: "Plumber")
+  mapsUrl        String?
+  photos         String[]  @default([]) // URLs das fotos do Maps em alta resolução
+  photosDir      String?   // pasta local com as fotos baixadas (fotos/<id>)
+  previewDir     String?   // pasta local da prévia HTML gerada (previas/<id>)
+  previewUrl     String?   // URL pública (ex.: Netlify) quando publicada
+  contractPath   String?   // caminho do contrato PDF gerado após aprovação
+  status         String    @default("NOVO") // ver STATUS em config.js
+  sentByChip     String?   // identificador do chip que iniciou contato (ex.: default, chip2)
+  attempts       Int       @default(0)
+  lastError      String?
+  firstMessage   String?
+  sentAt         DateTime?
+  followUpSentAt DateTime?
+  lastReply      String?
+  repliedAt      DateTime?
+  replyIntent    String?
+  suggestedReply String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([status])
+  @@index([sentAt])
+}
+
+model Chip {
+  id        String   @id
+  label     String
+  phone     String
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

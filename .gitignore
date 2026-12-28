@@ -1,0 +1,14 @@
+node_modules
+# Keep environment variables out of version control
+.env
+# Sessão do WhatsApp (equivale a estar logado na sua conta!)
+.wwebjs_auth
+.wwebjs_cache
+
+# Fotos baixadas dos leads e logs
+fotos
+logs
+
+previas
+
+contratos
