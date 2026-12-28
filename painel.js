@@ -4,6 +4,7 @@ const http = require('http');
 const fs = require('fs/promises');
 const fsSync = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const { PrismaClient } = require('@prisma/client');
 const { STATUS, DISPARO } = require('./config');
 const { gerarPreviaSite, publicarPrevia, enriquecerSeFaltar } = require('./previa');
@@ -12,6 +13,32 @@ const chipMgr = require('./chip-manager');
 
 const prisma = new PrismaClient();
 const PORT = parseInt(process.env.PAINEL_PORT || '3000', 10);
+const PAINEL_USUARIO = (process.env.PAINEL_USUARIO || 'admin').trim();
+const PAINEL_SENHA = (process.env.PAINEL_SENHA || '').trim();
+
+function checarAuth(req, res) {
+    if (!PAINEL_SENHA) return true;
+    const hdr = req.headers.authorization || '';
+    if (hdr.startsWith('Basic ')) {
+        const decoded = Buffer.from(hdr.slice(6), 'base64').toString('utf8');
+        const idx = decoded.indexOf(':');
+        if (idx !== -1) {
+            const u = decoded.slice(0, idx);
+            const s = decoded.slice(idx + 1);
+            const esperado = Buffer.from(`${PAINEL_USUARIO}:${PAINEL_SENHA}`);
+            const recebido = Buffer.from(`${u}:${s}`);
+            if (esperado.length === recebido.length && crypto.timingSafeEqual(esperado, recebido)) {
+                return true;
+            }
+        }
+    }
+    res.writeHead(401, {
+        'WWW-Authenticate': 'Basic realm="Painel Prospeccao", charset="UTF-8"',
+        'Content-Type': 'text/plain; charset=utf-8',
+    });
+    res.end('Autenticação necessária.');
+    return false;
+}
 
 const MIME = {
     '.html': 'text/html; charset=utf-8',
@@ -179,6 +206,7 @@ function fotosLocaisDe(lead) {
 
 const server = http.createServer(async (req, res) => {
     try {
+        if (!checarAuth(req, res)) return;
         const urlObj = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
         const p = urlObj.pathname;
 

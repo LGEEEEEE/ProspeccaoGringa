@@ -68,22 +68,29 @@ function iniciais(nome) {
     return ((p[0]?.[0] || '') + (p[1]?.[0] || p[0]?.[1] || '')).toUpperCase() || 'CT';
 }
 
-/** Copia fotos baixadas do lead para previas/<id>/img/ para o site ficar 100% autocontido. */
+/** Copia fotos baixadas do lead para previas/<id>/img/ (se não estiverem em disco, baixa de lead.photos automaticamente). */
 async function prepararFotos(lead, pastaDestino) {
     const caminhos = [];
-    if (lead.photosDir) {
-        const origem = path.isAbsolute(lead.photosDir) ? lead.photosDir : path.join(__dirname, lead.photosDir);
-        if (fsSync.existsSync(origem)) {
-            const arquivos = (await fs.readdir(origem)).filter((f) => /\.(jpg|jpeg|png|webp)$/i.test(f)).slice(0, 6);
-            if (arquivos.length) {
-                const imgDir = path.join(pastaDestino, 'img');
-                await fs.mkdir(imgDir, { recursive: true });
-                for (const arq of arquivos) {
-                    await fs.copyFile(path.join(origem, arq), path.join(imgDir, arq));
-                    caminhos.push(`img/${arq}`);
-                }
-                return caminhos;
+    let origem = lead.photosDir
+        ? (path.isAbsolute(lead.photosDir) ? lead.photosDir : path.join(__dirname, lead.photosDir))
+        : path.join(__dirname, 'fotos', lead.id);
+
+    // Na VPS (sem os 1.7 GB de fotos locais), baixa automaticamente sob demanda pelas URLs salvas no banco
+    if ((!fsSync.existsSync(origem) || !(await fs.readdir(origem).catch(() => [])).some((f) => /\.(jpg|jpeg|png|webp)$/i.test(f))) && lead.photos?.length) {
+        const baixou = await baixarFotos(lead.id, lead.photos.slice(0, 6)).catch(() => null);
+        if (baixou) origem = path.join(__dirname, baixou);
+    }
+
+    if (origem && fsSync.existsSync(origem)) {
+        const arquivos = (await fs.readdir(origem)).filter((f) => /\.(jpg|jpeg|png|webp)$/i.test(f)).slice(0, 6);
+        if (arquivos.length) {
+            const imgDir = path.join(pastaDestino, 'img');
+            await fs.mkdir(imgDir, { recursive: true });
+            for (const arq of arquivos) {
+                await fs.copyFile(path.join(origem, arq), path.join(imgDir, arq));
+                caminhos.push(`img/${arq}`);
             }
+            return caminhos;
         }
     }
     return (lead.photos || []).slice(0, 6);

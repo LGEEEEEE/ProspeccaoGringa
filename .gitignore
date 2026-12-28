@@ -5,10 +5,9 @@ node_modules
 .wwebjs_auth
 .wwebjs_cache
 
-# Fotos baixadas dos leads e logs
+# Fotos baixadas dos leads, prévias, contratos, logs e backups
 fotos
 logs
-
 previas
-
 contratos
+backup
