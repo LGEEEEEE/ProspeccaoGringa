@@ -7,7 +7,7 @@ const { PrismaClient } = require('@prisma/client');
 const { gerarAlvoBusca, MODELO, resumoUso } = require('./ia');
 const { PAISES, NICHOS, STATUS, DISPARO, SCRAPER, sortearPaisPonderado } = require('./config');
 const { extrairTelefone, normalizarTelefone, fusoValido, sleep, aleatorio } = require('./utils');
-const { detalharLugar, baixarFotos, validarCorrespondencia } = require('./detalhes');
+const { detalharLugar, baixarFotos, validarCorrespondencia, aceitarConsentimentoGoogle } = require('./detalhes');
 
 puppeteer.use(StealthPlugin());
 const prisma = new PrismaClient();
@@ -111,6 +111,7 @@ async function processarAlvo(browser, alvo) {
         // hl=en: interface em inglês = textos previsíveis para o parser, resultados continuam locais
         const url = `https://www.google.com/maps/search/${encodeURIComponent(alvo.query)}?hl=en`;
         await page.goto(url, { waitUntil: 'networkidle2', timeout: 60000 });
+        await aceitarConsentimentoGoogle(page);
 
         const temFeed = await page.waitForSelector('div[role="feed"]', { timeout: 15000 }).then(() => true).catch(() => false);
         if (!temFeed) {

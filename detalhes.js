@@ -264,6 +264,27 @@ async function extrairDaPaginaDoLugar(page) {
     return { ...dados, fotos, mapsUrl: page.url(), hasWebsite: !!dados.site };
 }
 
+/** Fecha a tela de consentimento de cookies do Google (consent.google.com) comum em servidores fora do Brasil. */
+async function aceitarConsentimentoGoogle(page) {
+    if (!/consent\.google\./i.test(page.url())) return false;
+    try {
+        await Promise.all([
+            page.waitForNavigation({ waitUntil: 'networkidle2', timeout: 25000 }).catch(() => {}),
+            page.evaluate(() => {
+                const btns = [...document.querySelectorAll('button, input[type="submit"]')];
+                const alvo = btns.find((b) => /accept all|i agree|aceitar tudo|tout accepter|alle akzeptieren|aceptar todo|accetta tutto/i.test(b.innerText || b.value || b.getAttribute('aria-label') || ''))
+                    || btns.find((b) => /reject all|rejeitar tudo/i.test(b.innerText || b.value || ''))
+                    || document.querySelector('form button');
+                if (alvo) alvo.click();
+            }),
+        ]);
+        await sleep(1000);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
 /**
  * Abre a página do lugar por URL direta e extrai site, telefone, endereço, categoria, nota, avaliações e fotos.
  */
@@ -272,6 +293,7 @@ async function detalharLugar(browser, mapsUrl) {
     try {
         const url = mapsUrl.includes('hl=') ? mapsUrl : `${mapsUrl}${mapsUrl.includes('?') ? '&' : '?'}hl=en`;
         await page.goto(url, { waitUntil: 'networkidle2', timeout: 45000 });
+        await aceitarConsentimentoGoogle(page);
         return await extrairDaPaginaDoLugar(page);
     } finally {
         await page.close().catch(() => {});
@@ -307,6 +329,7 @@ async function buscarEDetalharLugar(browser, lead) {
         for (const q of queries) {
             const url = `https://www.google.com/maps/search/${encodeURIComponent(q)}?hl=en`;
             await page.goto(url, { waitUntil: 'networkidle2', timeout: 45000 });
+            await aceitarConsentimentoGoogle(page);
             await page.waitForSelector('h1, div[role="feed"]', { timeout: 8000 }).catch(() => {});
             await sleep(1500);
 
@@ -337,6 +360,7 @@ async function buscarEDetalharLugar(browser, lead) {
                 visitados.add(cand.href);
                 const dest = cand.href.includes('hl=') ? cand.href : `${cand.href}${cand.href.includes('?') ? '&' : '?'}hl=en`;
                 await page.goto(dest, { waitUntil: 'networkidle2', timeout: 45000 });
+                await aceitarConsentimentoGoogle(page);
                 const det = await extrairDaPaginaDoLugar(page);
                 const val = validarCorrespondencia(lead, det);
                 if (val.valido) return det;
@@ -374,5 +398,6 @@ module.exports = {
     baixarFotos,
     altaResolucao,
     validarCorrespondencia,
+    aceitarConsentimentoGoogle,
     LIMITES_PAIS,
 };
