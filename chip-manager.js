@@ -224,9 +224,52 @@ async function diagnosticarChip(chipId) {
     });
 }
 
+async function varrerRespostasChip(chipId) {
+    const entry = workers.get(chipId);
+    if (!entry) throw new Error(`Chip ${chipId} não está rodando.`);
+    const reqId = `ipc-${++seqIpc}-${Date.now()}`;
+    return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+            pendentesIpc.delete(reqId);
+            reject(new Error(`Tempo esgotado na varredura do chip ${chipId}.`));
+        }, 90000);
+        pendentesIpc.set(reqId, { resolve, reject, timer });
+        entry.proc.send({ tipo: 'VARRER_RESPOSTAS', reqId });
+    });
+}
+
+async function transcreverAudioLead(chipIdPreferido, { phone, country, reprocessarLeadId = null }) {
+    const conectado = (id) => id && workers.has(id) && lerEstado(id)?.status === 'CONECTADO';
+    const ordem = [];
+    if (conectado(chipIdPreferido)) ordem.push(chipIdPreferido);
+    for (const id of workers.keys()) {
+        if (conectado(id) && !ordem.includes(id)) ordem.push(id);
+    }
+    if (!ordem.length) throw new Error('Nenhum chip WhatsApp conectado no momento.');
+
+    let ultimoErro = 'Áudio não encontrado em nenhum chip.';
+    for (const chipId of ordem) {
+        try {
+            const entry = workers.get(chipId);
+            const reqId = `ipc-${++seqIpc}-${Date.now()}`;
+            return await new Promise((resolve, reject) => {
+                const timer = setTimeout(() => {
+                    pendentesIpc.delete(reqId);
+                    reject(new Error(`Tempo esgotado transcrevendo áudio no chip ${chipId}.`));
+                }, 90000);
+                pendentesIpc.set(reqId, { resolve, reject, timer });
+                entry.proc.send({ tipo: 'TRANSCREVER_AUDIO', reqId, phone, country, reprocessarLeadId });
+            });
+        } catch (err) {
+            ultimoErro = err.message;
+        }
+    }
+    throw new Error(ultimoErro);
+}
+
 async function encerrarTodos() {
     encerrando = true;
     await Promise.all([...workers.keys()].map((id) => pararWorker(id, false)));
 }
 
-module.exports = { inicializarChips, listarChips, adicionarChip, iniciarWorker, pararWorker, enviarMensagem, diagnosticarChip, encerrarTodos };
+module.exports = { inicializarChips, listarChips, adicionarChip, iniciarWorker, pararWorker, enviarMensagem, diagnosticarChip, varrerRespostasChip, transcreverAudioLead, encerrarTodos };

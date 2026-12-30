@@ -3,7 +3,7 @@ const assert = require('assert');
 const fs = require('fs');
 const { validarCorrespondencia } = require('./detalhes');
 const { precoDe, PAISES } = require('./config');
-const { normalizarTelefone } = require('./utils');
+const { normalizarTelefone, expandirTelefonesBusca } = require('./utils');
 const { TEMPLATES } = require('./previa');
 
 let passou = 0;
@@ -206,6 +206,19 @@ testar('Todos os 3 templates existem e têm Lightbox + CTA WhatsApp', () => {
         assert.ok(html.includes('id="lb"'), `${id} sem Lightbox`);
         assert.ok(html.includes('{{FAQ_SECTION}}'), `${id} sem FAQ`);
     }
+});
+
+testar('Expansão de telefone cobre 9º dígito do Brasil (WhatsApp 12 dígitos <-> Banco 13 dígitos)', () => {
+    const sem9 = expandirTelefonesBusca('554791728790@c.us');
+    assert.ok(sem9.e164.includes('+554791728790'));
+    assert.ok(sem9.e164.includes('+5547991728790'), `Esperava +5547991728790, veio: ${sem9.e164}`);
+    const com9 = expandirTelefonesBusca('+5565992738574');
+    assert.ok(com9.e164.includes('+5565992738574'));
+    assert.ok(com9.e164.includes('+556592738574'), `Esperava +556592738574, veio: ${com9.e164}`);
+    const fixoBr = expandirTelefonesBusca('551132224444@c.us');
+    assert.strictEqual(fixoBr.e164.includes('+5511932224444'), false, 'Fixo BR não deve ganhar 9º dígito');
+    const pt = expandirTelefonesBusca('351961225195@c.us');
+    assert.deepStrictEqual(pt.e164, ['+351961225195']);
 });
 
 console.log(`\n📊 Resultado dos testes: ${passou} passaram, ${falhou} falharam.`);

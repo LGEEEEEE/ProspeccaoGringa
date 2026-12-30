@@ -223,6 +223,7 @@ function renderChips(r) {
       <div class="chip-actions">
         ${c.qrDataUrl ? `<div class="qr-box"><img src="${c.qrDataUrl}" onclick="ampliarQr('${c.qrDataUrl}','${esc(c.label)}')" title="Clique para ampliar" /><small><strong>Escaneie no WhatsApp</strong>Aparelhos conectados &gt; Conectar aparelho</small></div>` : ''}
         ${c.pairingCode ? `<div class="pair-box"><span class="pair-code">${esc(c.pairingCode)}</span><button class="btn sm" onclick="copiar('${esc(c.pairingCode)}','Código')">Copiar</button></div>` : ''}
+        ${c.status === 'CONECTADO' ? `<button class="btn sm" onclick="varrerChip('${esc(c.id)}', this)" title="Busca imediatamente respostas perdidas após queda/reconexão">🔍 Varrer</button>` : ''}
         <button class="btn sm" onclick="toggleChip('${esc(c.id)}', ${!c.active})">${c.active ? 'Pausar' : 'Ativar'}</button>
         <button class="btn sm" onclick="reconectarChip('${esc(c.id)}', false)">Reconectar</button>
         <button class="btn sm" onclick="reconectarChip('${esc(c.id)}', true, 'qr')" title="Apaga a sessão e gera um novo QR Code">Novo QR</button>
@@ -250,6 +251,22 @@ async function addChip(e) {
     await carregarResumo();
   } catch (err) { alert(err.message); }
   btn.disabled = false;
+}
+
+async function varrerChip(id, btn) {
+  const orig = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Varrendo...';
+  try {
+    const r = await api('/api/chips/' + encodeURIComponent(id) + '/varrer', { method: 'POST' });
+    toast(`🔎 Varredura concluída: ${r.novasRespostas || 0} nova(s) resposta(s) de ${r.leadsEncontrados || 0} lead(s)!`);
+    await carregarTudo();
+  } catch (e) {
+    alert('Erro ao varrer: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = orig;
+  }
 }
 
 async function toggleChip(id, active) {
@@ -385,7 +402,7 @@ async function abrirLead(id) {
       </div>
     </div>
     ${l.firstMessage ? `<div class="box" style="margin-bottom:10px"><h3>1ª Mensagem Enviada</h3><pre class="msg">${esc(l.firstMessage)}</pre></div>` : ''}
-    ${l.lastReply ? `<div class="box" style="margin-bottom:10px"><h3>Resposta do Cliente</h3><pre class="msg">${esc(l.lastReply)}</pre></div>` : ''}
+    ${l.lastReply ? `<div class="box" style="margin-bottom:10px"><h3>Resposta do Cliente</h3><pre class="msg">${esc(l.lastReply)}</pre>${/\[ptt\]|\[audio\]/i.test(l.lastReply) ? `<div class="actions"><button class="btn sm primary" type="button" onclick="transcreverAudioBtn('${l.id}', this)">🎙 Transcrever áudio com IA</button></div>` : ''}</div>` : ''}
     <div class="box" style="margin-bottom:10px">
       <h3>${l.suggestedReply ? 'Sugestão de Resposta da IA (editável)' : 'Enviar Mensagem pelo WhatsApp'}</h3>
       <textarea class="msg-edit" id="mSug" placeholder="Escreva ou edite a mensagem para o cliente...">${esc(l.suggestedReply || '')}</textarea>
@@ -440,6 +457,21 @@ async function enviarResposta(id, btn) {
   } catch (e) {
     alert('Erro ao enviar: ' + e.message);
   } finally {
+    btn.disabled = false;
+    btn.textContent = orig;
+  }
+}
+async function transcreverAudioBtn(id, btn) {
+  const orig = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Transcrevendo áudio...';
+  try {
+    const r = await api('/api/leads/' + encodeURIComponent(id) + '/transcrever-audio', { method: 'POST' });
+    toast('🎙 Áudio transcrito com sucesso!');
+    await carregarTudo();
+    await abrirLead(id);
+  } catch (e) {
+    alert('Erro ao transcrever: ' + e.message);
     btn.disabled = false;
     btn.textContent = orig;
   }

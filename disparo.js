@@ -10,7 +10,7 @@ const { gerarMensagemInicial, gerarFollowUp, classificarResposta, gerarRespostaC
 const { gerarPreviaComPistas, publicarPrevia, enriquecerSeFaltar } = require('./previa');
 const { gerarContrato } = require('./contrato');
 const { PAISES, STATUS, DISPARO, linkPagamentoDe } = require('./config');
-const { horaLocal, verificarDominioOffline, sleep, aleatorio } = require('./utils');
+const { horaLocal, verificarDominioOffline, expandirTelefonesBusca, sleep, aleatorio } = require('./utils');
 
 const prisma = new PrismaClient();
 const CHIP_ID = (process.env.CHIP_ID || 'default').trim();
@@ -35,7 +35,13 @@ if (METODO_PAREAMENTO === 'codigo' && !NUMERO_CHIP) {
 const client = new Client({
     authStrategy: CHIP_ID === 'default' ? new LocalAuth() : new LocalAuth({ clientId: CHIP_ID }),
     puppeteer: {
-        args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
+        args: [
+            '--no-sandbox',
+            '--disable-setuid-sandbox',
+            '--disable-dev-shm-usage',
+            '--disable-gpu',
+            '--disable-software-rasterizer',
+        ],
         ...(process.env.PUPPETEER_EXECUTABLE_PATH ? { executablePath: process.env.PUPPETEER_EXECUTABLE_PATH } : {}),
     },
 });
@@ -126,58 +132,60 @@ async function enviadosHojePorGrupo() {
     return { brasil, gringo, total: brasil + gringo };
 }
 
-async function proximaTarefa({ podeBrasil = true, podeGringo = true } = {}) {
-    if (!podeBrasil && !podeGringo) return null;
-    const filtroPaisPermitido = podeBrasil && podeGringo
-        ? {}
-        : (podeBrasil ? { country: 'Brazil' } : { NOT: { country: 'Brazil' } });
-
-    // 1) Follow-ups vencidos têm prioridade (somente do mesmo chip que iniciou a conversa)
-    const limite = new Date(Date.now() - DISPARO.diasAteFollowUp * 24 * 60 * 60 * 1000);
+async function proximaTarefaDoGrupo(ehBrasil) {
+    const filtroPais = ehBrasil ? { country: 'Brazil' } : { NOT: { country: 'Brazil' } };
     const filtroChip = CHIP_ID === 'default' ? { OR: [{ sentByChip: 'default' }, { sentByChip: null }] } : { sentByChip: CHIP_ID };
+
+    // 1) Follow-ups vencidos DENTRO deste grupo (Brasil ou Gringos)
+    const limite = new Date(Date.now() - DISPARO.diasAteFollowUp * 24 * 60 * 60 * 1000);
     const followups = await prisma.lead.findMany({
-        where: { ...filtroChip, ...filtroPaisPermitido, status: STATUS.ZAP_ENVIADO, followUpSentAt: null, sentAt: { lte: limite } },
+        where: { ...filtroChip, ...filtroPais, status: STATUS.ZAP_ENVIADO, followUpSentAt: null, sentAt: { lte: limite } },
         orderBy: { sentAt: 'asc' },
         take: 200,
     });
     const fu = followups.find(dentroDaJanela);
     if (fu) return { tipo: 'FOLLOWUP', lead: fu };
 
-    // 2) Leads novos — ignora Espanha antiga sem mapsUrl; prioriza verificados, celulares e melhor avaliados
+    // 2) Leads novos verificados deste grupo — prioriza celulares e melhor avaliados
     const ordem = [{ reviews: { sort: 'desc', nulls: 'last' } }, { createdAt: 'asc' }];
     const baseWhere = {
+        ...filtroPais,
         status: STATUS.NOVO,
         attempts: { lt: DISPARO.maxTentativas },
         NOT: { AND: [{ country: 'Spain' }, { mapsUrl: null }] },
     };
     const pesoTipo = (l) => (l.phoneType === 'MOBILE' ? 0 : l.phoneType === 'FIXED_LINE_OR_MOBILE' ? 1 : 2);
 
-    // Monta ordem de busca respeitando as cotas separadas (Brasil até 40/dia, Gringos até 20/dia)
-    const filtros = [];
-    if (podeBrasil && podeGringo) {
-        const priorizarBrasil = Math.random() < (DISPARO.chanceBrasilDisparo ?? 0.55);
-        filtros.push(
-            priorizarBrasil ? { ...baseWhere, country: 'Brazil', mapsUrl: { startsWith: 'http' } } : { ...baseWhere, NOT: { country: 'Brazil' }, mapsUrl: { startsWith: 'http' } },
-            priorizarBrasil ? { ...baseWhere, NOT: { country: 'Brazil' }, mapsUrl: { startsWith: 'http' } } : { ...baseWhere, country: 'Brazil', mapsUrl: { startsWith: 'http' } }
-        );
-    } else if (podeBrasil) {
-        filtros.push({ ...baseWhere, country: 'Brazil', mapsUrl: { startsWith: 'http' } });
-    } else {
-        filtros.push({ ...baseWhere, NOT: { country: 'Brazil' }, mapsUrl: { startsWith: 'http' } });
-    }
+    const verificados = await prisma.lead.findMany({
+        where: { ...baseWhere, mapsUrl: { startsWith: 'http' } },
+        orderBy: ordem,
+        take: 300,
+    });
+    verificados.sort((a, b) => pesoTipo(a) - pesoTipo(b));
+    const v = verificados.find(dentroDaJanela);
+    if (v) return { tipo: 'INICIAL', lead: v };
 
-    for (const where of filtros) {
-        const verificados = await prisma.lead.findMany({ where, orderBy: ordem, take: 300 });
-        verificados.sort((a, b) => pesoTipo(a) - pesoTipo(b));
-        const v = verificados.find(dentroDaJanela);
-        if (v) return { tipo: 'INICIAL', lead: v };
-    }
-
-    const antigos = await prisma.lead.findMany({ where: { ...baseWhere, ...filtroPaisPermitido }, orderBy: ordem, take: 300 });
+    const antigos = await prisma.lead.findMany({ where: baseWhere, orderBy: ordem, take: 300 });
     antigos.sort((a, b) => pesoTipo(a) - pesoTipo(b));
     const novo = antigos.find(dentroDaJanela);
     if (novo) return { tipo: 'INICIAL', lead: novo };
 
+    return null;
+}
+
+async function proximaTarefa({ podeBrasil = true, podeGringo = true, preferirBrasil = true } = {}) {
+    if (!podeBrasil && !podeGringo) return null;
+    // Alterna Brasil e Gringos ANTES de escolher follow-up vs novo, para follow-ups gringos nunca travarem o Brasil
+    const grupos = [];
+    if (podeBrasil && podeGringo) {
+        grupos.push(preferirBrasil, !preferirBrasil);
+    } else {
+        grupos.push(podeBrasil);
+    }
+    for (const ehBrasil of grupos) {
+        const t = await proximaTarefaDoGrupo(ehBrasil);
+        if (t) return t;
+    }
     return null;
 }
 
@@ -312,6 +320,7 @@ async function iniciarRotina() {
     await sleep(esperaInicialMin * 60 * 1000);
 
     let bloqueiosSeguidos = 0;
+    let preferirBrasil = true; // alterna Brasil <-> Gringo para rodar os dois ao mesmo tempo
     while (true) {
         try {
             const hoje = await enviadosHojePorGrupo();
@@ -323,7 +332,7 @@ async function iniciarRotina() {
                 continue;
             }
 
-            const tarefa = await proximaTarefa({ podeBrasil, podeGringo });
+            const tarefa = await proximaTarefa({ podeBrasil, podeGringo, preferirBrasil });
             if (!tarefa) {
                 console.log(`🌙 Nenhum lead elegível em horário comercial agora (🇧🇷 ${hoje.brasil}/${DISPARO.limiteDiarioBrasil} | 🌍 ${hoje.gringo}/${DISPARO.limiteDiario}). Verifico em 15 min.`);
                 await sleep(15 * 60 * 1000);
@@ -335,6 +344,8 @@ async function iniciarRotina() {
             if (resultado === 'ENVIADO') {
                 bloqueiosSeguidos = 0;
                 const ehBr = tarefa.lead.country === 'Brazil';
+                // Alterna o próximo turno entre Brasil e Gringo (com leve favorecimento ao Brasil quando cota BR ainda está baixa)
+                preferirBrasil = !ehBr;
                 const min = ehBr
                     ? aleatorio(DISPARO.intervaloBrMinMin, DISPARO.intervaloBrMaxMin)
                     : aleatorio(DISPARO.intervaloMinMin, DISPARO.intervaloMaxMin);
@@ -401,36 +412,80 @@ function ehSaudacaoAutomatica(lead, texto, dataMsg) {
     if (!texto) return false;
     const demoraSeg = lead.sentAt ? Math.abs(dataMsg.getTime() - lead.sentAt.getTime()) / 1000 : Infinity;
     const t = texto.toLowerCase();
-    const padraoForte = /(thank you for contacting|thanks for contacting|thanks for reaching out|thanks for your message|please let us know how we can help|we('|’)re currently (away|unavailable)|out of office|gracias por (ponerte en contacto|comunicarte|escribirnos)|obrigado por (entrar em contacto|entrar em contato|nos contactar)|merci de nous avoir contact|grazie per averci contattat|mensaje autom[aá]tico|mensagem autom[aá]tica)/i.test(t);
-    if (!padraoForte) return false;
-    // Frases inequívocas de saudação automática do WhatsApp Business (até 10 min após envio ou contendo "how we can help / cómo podemos ayudarte")
-    return demoraSeg <= 600 || /(how we can help|c[oó]mo podemos ayudar|como podemos ajudar|comment pouvons-nous vous aider)/i.test(t);
+    const padraoForte = /(thank you for contacting|thanks for contacting|thanks for reaching out|thanks for your message|please let us know how we can help|we('|’)re currently (away|unavailable)|out of office|gracias por (ponerte en contacto|comunicarte|escribirnos)|nos alegra saber de ti\.?\s*en este momento no podemos responder|en este momento no podemos (responder|atender)|obrigado por (entrar em contacto|entrar em contato|nos contactar)|agradece (seu|o seu) contato|no momento n[aã]o podemos responder|merci de nous avoir contact|grazie per averci contattat|mensaje autom[aá]tico|mensagem autom[aá]tica)/i.test(t);
+    const boasVindasRapidas = demoraSeg <= 120 && /(seja (muito )?bem[- ]vind[oa]|bem[- ]vind[oa] ao|como podemos ajudar|c[oó]mo podemos ayudar|em breve (retornaremos|entraremos em contato)|digite a op[çc][aã]o|escolha uma op[çc][aã]o)/i.test(t);
+    if (!padraoForte && !boasVindasRapidas) return false;
+    // Frases inequívocas de saudação automática do WhatsApp Business (até 10 min após envio ou menu/ausência claro)
+    return demoraSeg <= 600 || /(how we can help|c[oó]mo podemos ayudar|como podemos ajudar|comment pouvons-nous vous aider|en este momento no podemos responder)/i.test(t);
 }
 
 const mensagensProcessadas = new Set();
 
 async function encontrarLeadDaMensagem(msg) {
-    const candidatos = new Set();
-    const add = (v) => {
-        const d = String(v || '').split('@')[0].replace(/\D/g, '');
-        if (d.length >= 8 && d.length <= 15) candidatos.add(d);
-    };
+    const brutos = [];
 
     // Sempre resolve @lid -> número real (em versões novas do WhatsApp, contato.number traz o LID)
     if (msg.from.endsWith('@lid') && typeof client.getContactLidAndPhone === 'function') {
         const [info] = await client.getContactLidAndPhone([msg.from]).catch(() => []);
-        if (info?.pn) add(info.pn);
+        if (info?.pn) brutos.push(info.pn);
     }
     const contato = await msg.getContact().catch(() => null);
-    if (contato?.number) add(contato.number);
-    if (contato?.id?.user) add(contato.id.user);
-    add(msg.from);
+    if (contato?.number) brutos.push(contato.number);
+    if (contato?.id?.user) brutos.push(contato.id.user);
+    brutos.push(msg.from);
 
-    if (candidatos.size === 0) return null;
-    const telefones = [...candidatos].map((d) => `+${d}`);
+    const { e164: telefones } = expandirTelefonesBusca(brutos);
+    if (telefones.length === 0) return null;
     const lead = await prisma.lead.findFirst({ where: { phone: { in: telefones } } });
     if (!lead) console.log(`ℹ️ [${CHIP_ID}] Mensagem de ${msg.from} (candidatos: ${telefones.join(', ')}) — não é lead.`);
     return lead;
+}
+
+/** Baixa e descriptografa mídia direto pelo WAWebDownloadManager (evita o bug 'r' de getChatById em chats @lid). */
+async function baixarMidiaDireto(msgId) {
+    if (!msgId) return null;
+    return client.pupPage.evaluate(async (id) => {
+        const col = window.require('WAWebCollections');
+        let msg = col.Msg.get(id);
+        if (!msg) {
+            const res = await col.Msg.getMessagesById([id]).catch(() => null);
+            msg = res?.messages?.[0] || null;
+        }
+        if (!msg || !msg.mediaKey) return null;
+        if (msg.mediaData && msg.mediaData.mediaStage !== 'RESOLVED' && typeof msg.downloadMedia === 'function') {
+            await msg.downloadMedia({ downloadEvenIfExpensive: true, rmrReason: 1 }).catch(() => {});
+        }
+        const mockQpl = { addAnnotations() { return this; }, addPoint() { return this; } };
+        const decrypted = await window.require('WAWebDownloadManager').downloadManager.downloadAndMaybeDecrypt({
+            directPath: msg.directPath,
+            encFilehash: msg.encFilehash,
+            filehash: msg.filehash,
+            mediaKey: msg.mediaKey,
+            mediaKeyTimestamp: msg.mediaKeyTimestamp,
+            type: msg.type,
+            signal: new AbortController().signal,
+            downloadQpl: mockQpl,
+        });
+        const data = await window.WWebJS.arrayBufferToBase64Async(decrypted);
+        return { data, mimetype: msg.mimetype || 'audio/ogg' };
+    }, msgId).catch(() => null);
+}
+
+/** Baixa mídia de áudio/PTT com retry + download direto via WAWebDownloadManager. */
+async function baixarAudioMensagem(msg, chatIdFallback = null) {
+    const msgId = msg?.id?._serialized || null;
+    for (let tent = 1; tent <= 3; tent++) {
+        if (msgId) {
+            const direto = await baixarMidiaDireto(msgId);
+            if (direto?.data) return direto;
+        }
+        if (msg && typeof msg.downloadMedia === 'function') {
+            const midia = await msg.downloadMedia().catch(() => null);
+            if (midia?.data) return midia;
+        }
+        await sleep(1800);
+    }
+    return null;
 }
 
 async function processarResposta(lead, msg) {
@@ -440,12 +495,15 @@ async function processarResposta(lead, msg) {
 
     let texto = msg.body?.trim() || '';
     const ehAudio = msg.type === 'ptt' || msg.type === 'audio';
-    if (!texto && ehAudio && msg.hasMedia) {
+    if (!texto && ehAudio) {
         try {
-            const midia = await msg.downloadMedia();
+            const midia = await baixarAudioMensagem(msg, msg.from);
             if (midia?.data) {
-                const transcrito = await transcreverAudio(midia.data, midia.mimetype);
+                const transcrito = await transcreverAudio(midia.data, midia.mimetype, lead.country);
                 texto = `[Áudio]: ${transcrito}`;
+                console.log(`🎙 [${CHIP_ID}] Áudio de ${lead.name} transcrito: "${transcrito}"`);
+            } else {
+                console.warn(`⚠️ [${CHIP_ID}] Não foi possível baixar mídia de áudio de ${lead.name}.`);
             }
         } catch (err) {
             console.error('⚠️ Transcrição de áudio falhou:', err.message);
@@ -457,6 +515,7 @@ async function processarResposta(lead, msg) {
 
     // Ignora saudações automáticas do WhatsApp Business (enviadas segundos após nosso 1º disparo)
     if (ehSaudacaoAutomatica(lead, texto, dataMsg)) {
+        if (lead.replyIntent === 'AUTO_SAUDACAO' && lead.lastReply === textoExibir.slice(0, 2000)) return;
         console.log(`🤖 [${CHIP_ID}] Saudação automática detectada (${lead.name}) — mantendo em ZAP_ENVIADO para follow-up.`);
         await prisma.lead.update({
             where: { id: lead.id },
@@ -587,79 +646,168 @@ async function processarResposta(lead, msg) {
     }
 }
 
-// Varredura retroativa e periódica lendo WAWebCollections diretamente (não quebra como getChats() com 1 chat inválido)
+// Varredura retroativa e periódica lendo WAWebCollections diretamente (resiliente a quedas/reconexões e 9º dígito BR)
 let varrendo = false;
-async function verificarRespostasNosChats() {
-    if (varrendo) return;
+async function verificarRespostasNosChats(motivo = 'periodica') {
+    if (varrendo || !whatsappPronto) return { chatsAnalisados: 0, leadsEncontrados: 0, novasRespostas: 0 };
     varrendo = true;
     try {
-        const chatsBrutos = await client.pupPage.evaluate(() => {
+        const tiposIgnorar = [...TIPOS_SISTEMA];
+        // 1) Lista os 150 chats recentes (incluindo chats ainda não hidratados após reconexão, via chat.t / unreadCount)
+        const chatsBrutos = await client.pupPage.evaluate((ignorar) => {
+            const setIgnorar = new Set(ignorar);
             const lista = window.require('WAWebCollections').Chat.getModelsArray();
             const saida = [];
             for (const chat of lista) {
                 try {
                     const id = chat?.id?._serialized || '';
-                    if (!id || id.endsWith('@g.us') || id.endsWith('@newsletter') || id === 'status@broadcast') continue;
+                    if (!id || id.endsWith('@g.us') || id.endsWith('@newsletter') || id === 'status@broadcast' || id === '0@c.us') continue;
                     const msgs = chat.msgs?.getModelsArray ? chat.msgs.getModelsArray() : [];
-                    const recebidas = msgs.filter((m) => m && !m.id?.fromMe && (m.body || m.type === 'ptt' || m.type === 'audio'));
-                    if (!recebidas.length) continue;
-                    const ultima = recebidas[recebidas.length - 1];
+                    const recebidas = msgs
+                        .filter((m) => m && !m.id?.fromMe && !setIgnorar.has(m.type) && (m.body || m.type === 'ptt' || m.type === 'audio' || m.type === 'image' || m.type === 'document'))
+                        .map((m) => ({
+                            msgId: m.id?._serialized || null,
+                            body: m.body || '',
+                            type: m.type || 'chat',
+                            timestamp: m.t || 0,
+                        }))
+                        .sort((a, b) => a.timestamp - b.timestamp);
+                    const ultimaTs = Math.max(chat.t || 0, recebidas.length ? recebidas[recebidas.length - 1].timestamp : 0);
                     saida.push({
                         chatId: id,
                         pn: chat.contact?.phoneNumber?._serialized || chat.contact?.id?._serialized || null,
-                        msgId: ultima.id?._serialized || null,
-                        body: ultima.body || '',
-                        type: ultima.type || 'chat',
-                        timestamp: ultima.t || 0,
+                        unreadCount: Number(chat.unreadCount || 0),
+                        chatT: Number(chat.t || 0),
+                        ultimaTs,
+                        recebidas,
                     });
                 } catch { /* pula chat corrompido */ }
             }
-            return saida.sort((a, b) => b.timestamp - a.timestamp).slice(0, 50);
-        });
+            return saida
+                .sort((a, b) => ((b.unreadCount > 0 ? 1 : 0) - (a.unreadCount > 0 ? 1 : 0)) || (b.ultimaTs - a.ultimaTs))
+                .slice(0, 150);
+        }, tiposIgnorar);
+
+        // 2) Resolve @lid em lote para todos os chats recentes que ainda não têm pn explícito
+        const lidsSemPn = chatsBrutos.filter((c) => c.chatId.endsWith('@lid') && !c.pn).map((c) => c.chatId);
+        const mapaLidPn = new Map();
+        if (lidsSemPn.length && typeof client.getContactLidAndPhone === 'function') {
+            const resolvidos = await client.getContactLidAndPhone(lidsSemPn).catch(() => []);
+            if (Array.isArray(resolvidos)) {
+                for (let i = 0; i < resolvidos.length; i++) {
+                    const info = resolvidos[i];
+                    const lid = info?.lid || lidsSemPn[i];
+                    if (lid && info?.pn) mapaLidPn.set(lid, info.pn);
+                }
+            }
+        }
+
+        // 3) Expande candidatos (com variante 8<->9 dígitos do Brasil) e faz 1 consulta em lote no Postgres
+        const todosTelefones = new Set();
+        const telefonesPorChat = new Map();
+        for (const item of chatsBrutos) {
+            const { e164 } = expandirTelefonesBusca([item.pn, mapaLidPn.get(item.chatId), item.chatId]);
+            telefonesPorChat.set(item.chatId, e164);
+            for (const t of e164) todosTelefones.add(t);
+        }
+
+        const leadsComChat = todosTelefones.size
+            ? await prisma.lead.findMany({ where: { phone: { in: [...todosTelefones] }, sentAt: { not: null } } })
+            : [];
+        const leadPorTelefone = new Map(leadsComChat.map((l) => [l.phone, l]));
+
+        // 4) Identifica chats de leads que tiveram atividade após o envio/última resposta mas ainda estão sem mensagens carregadas
+        const chatsParaHidratar = [];
+        const paresLeadChat = [];
+        for (const item of chatsBrutos) {
+            const tels = telefonesPorChat.get(item.chatId) || [];
+            const lead = tels.map((t) => leadPorTelefone.get(t)).find(Boolean);
+            if (!lead || !lead.sentAt) continue;
+
+            const corteMs = Math.max(lead.sentAt.getTime() - 5000, (lead.repliedAt?.getTime() || 0) + 1000);
+            const novasCarregadas = item.recebidas.filter((m) => (m.timestamp * 1000) > corteMs);
+            const podeTerNaoCarregadas = !novasCarregadas.length && (item.unreadCount > 0 || (item.chatT * 1000) > corteMs);
+            if (podeTerNaoCarregadas && chatsParaHidratar.length < 30) {
+                chatsParaHidratar.push(item.chatId);
+            }
+            paresLeadChat.push({ item, lead, corteMs });
+        }
+
+        // Hidrata mensagens diretamente do WhatsApp Web para leads com atividade pós-reconexão
+        if (chatsParaHidratar.length) {
+            const hidratados = await client.pupPage.evaluate(async (chatIds, ignorar) => {
+                const setIgnorar = new Set(ignorar);
+                const col = window.require('WAWebCollections');
+                const loader = window.require('WAWebChatLoadMessages');
+                const res = {};
+                for (const cid of chatIds) {
+                    try {
+                        const chat = col.Chat.get(cid);
+                        if (!chat) continue;
+                        if (loader?.loadEarlierMsgs) {
+                            await loader.loadEarlierMsgs({ chat }).catch(() => null);
+                        }
+                        const msgs = chat.msgs?.getModelsArray ? chat.msgs.getModelsArray() : [];
+                        res[cid] = msgs
+                            .filter((m) => m && !m.id?.fromMe && !setIgnorar.has(m.type) && (m.body || m.type === 'ptt' || m.type === 'audio' || m.type === 'image' || m.type === 'document'))
+                            .map((m) => ({
+                                msgId: m.id?._serialized || null,
+                                body: m.body || '',
+                                type: m.type || 'chat',
+                                timestamp: m.t || 0,
+                            }))
+                            .sort((a, b) => a.timestamp - b.timestamp);
+                    } catch { /* pula chat com erro */ }
+                }
+                return res;
+            }, chatsParaHidratar, tiposIgnorar).catch(() => ({}));
+
+            for (const par of paresLeadChat) {
+                if (hidratados[par.item.chatId]?.length) {
+                    par.item.recebidas = hidratados[par.item.chatId];
+                }
+            }
+        }
 
         let encontrados = 0;
-        for (const item of chatsBrutos) {
+        for (const { item, lead, corteMs } of paresLeadChat) {
             try {
-                const candidatos = new Set();
-                const add = (v) => {
-                    const d = String(v || '').split('@')[0].replace(/\D/g, '');
-                    if (d.length >= 8 && d.length <= 15) candidatos.add(d);
-                };
-                add(item.pn);
-                add(item.chatId);
-                if (item.chatId.endsWith('@lid') && typeof client.getContactLidAndPhone === 'function') {
-                    const [info] = await client.getContactLidAndPhone([item.chatId]).catch(() => []);
-                    if (info?.pn) add(info.pn);
+                const novas = item.recebidas.filter((m) => (m.timestamp * 1000) > corteMs);
+                if (!novas.length) continue;
+
+                // Combina múltiplas mensagens seguidas do mesmo cliente (ex.: 3 balões curtos) para a IA ver o contexto completo
+                const textos = novas.map((m) => m.body?.trim()).filter(Boolean);
+                const ultimaAudio = [...novas].reverse().find((m) => m.type === 'ptt' || m.type === 'audio');
+                const ultima = novas[novas.length - 1];
+                const textoCombinado = textos.join('\n');
+
+                // Evita reprocessar saudação automática já registrada quando o cliente ainda não mandou nada novo
+                if (lead.replyIntent === 'AUTO_SAUDACAO' && textoCombinado && lead.lastReply === textoCombinado.slice(0, 2000)) {
+                    continue;
                 }
-                if (candidatos.size === 0) continue;
-
-                const lead = await prisma.lead.findFirst({ where: { phone: { in: [...candidatos].map((d) => `+${d}`) } } });
-                if (!lead || !lead.sentAt) continue;
-
-                const corteMs = Math.max(lead.sentAt.getTime(), (lead.repliedAt?.getTime() || 0) + 1000);
-                if ((item.timestamp * 1000) <= corteMs) continue;
 
                 encontrados++;
-                // Se for áudio, tenta pegar o objeto Message completo para baixar mídia; senão usa direto
-                let msgObj = {
-                    id: { _serialized: item.msgId },
+                const usarAudio = !textoCombinado && ultimaAudio;
+                const msgRef = usarAudio ? ultimaAudio : ultima;
+                const msgObj = {
+                    id: { _serialized: msgRef.msgId },
                     from: item.chatId,
-                    body: item.body,
-                    type: item.type,
-                    timestamp: item.timestamp,
-                    hasMedia: false,
+                    body: usarAudio ? '' : textoCombinado,
+                    type: msgRef.type,
+                    timestamp: ultima.timestamp,
+                    hasMedia: msgRef.type === 'ptt' || msgRef.type === 'audio',
                 };
-                if ((item.type === 'ptt' || item.type === 'audio') && item.msgId && typeof client.getMessageById === 'function') {
-                    msgObj = (await client.getMessageById(item.msgId).catch(() => null)) || msgObj;
-                }
                 await processarResposta(lead, msgObj);
             } catch (e) {
                 console.error(`⚠️ [${CHIP_ID}] Erro checando chat ${item.chatId}:`, e.message);
             }
         }
-        console.log(`🔎 [${CHIP_ID}] Varredura concluída (${chatsBrutos.length} chats com resposta, ${encontrados} novas de leads).`);
+        const comResp = chatsBrutos.filter((c) => c.recebidas.length > 0).length;
+        console.log(`🔎 [${CHIP_ID}] Varredura (${motivo}) concluída (${chatsBrutos.length} chats, ${comResp} com resposta, ${paresLeadChat.length} leads, ${chatsParaHidratar.length} hidratados, ${encontrados} novas de leads).`);
+        return { chatsAnalisados: chatsBrutos.length, leadsEncontrados: paresLeadChat.length, hidratados: chatsParaHidratar.length, novasRespostas: encontrados };
     } catch (err) {
         console.error(`⚠️ [${CHIP_ID}] Erro na varredura de respostas:`, err.message);
+        return { chatsAnalisados: 0, leadsEncontrados: 0, novasRespostas: 0, erro: err.message };
     } finally {
         varrendo = false;
     }
@@ -728,6 +876,86 @@ process.on('message', async (cmd) => {
             return responder({ ok: false, erro: err.message });
         }
     }
+    if (cmd.tipo === 'VARRER_RESPOSTAS') {
+        const responder = (payload) => { if (typeof process.send === 'function') process.send({ tipo: 'IPC_RES', reqId: cmd.reqId, chipId: CHIP_ID, ...payload }); };
+        if (!whatsappPronto) return responder({ ok: false, erro: `Chip ${CHIP_ID} ainda não está conectado.` });
+        try {
+            const res = await verificarRespostasNosChats('manual');
+            return responder({ ok: true, ...res });
+        } catch (err) {
+            return responder({ ok: false, erro: err.message });
+        }
+    }
+    if (cmd.tipo === 'TRANSCREVER_AUDIO') {
+        const responder = (payload) => { if (typeof process.send === 'function') process.send({ tipo: 'IPC_RES', reqId: cmd.reqId, chipId: CHIP_ID, ...payload }); };
+        if (!whatsappPronto) return responder({ ok: false, erro: `Chip ${CHIP_ID} não está conectado.` });
+        try {
+            const { digitos: variantes } = expandirTelefonesBusca(cmd.phone);
+            const digitos = variantes[0] || String(cmd.phone || '').replace(/\D/g, '');
+            // Localiza chat e último áudio direto em WAWebCollections (cobre 8<->9 dígitos BR sem getChatById)
+            const encontrado = await client.pupPage.evaluate(async (alvos) => {
+                const col = window.require('WAWebCollections');
+                const lista = col.Chat.getModelsArray();
+                let chat = null;
+                for (const c of lista) {
+                    try {
+                        const id = c?.id?._serialized || '';
+                        const pn = c?.contact?.phoneNumber?._serialized || c?.contact?.id?._serialized || '';
+                        if (alvos.some((a) => id.includes(a) || pn.includes(a))) { chat = c; break; }
+                    } catch {}
+                }
+                if (!chat) return null;
+                let msgs = chat.msgs?.getModelsArray ? chat.msgs.getModelsArray() : [];
+                let audios = msgs.filter((m) => m && !m.id?.fromMe && (m.type === 'ptt' || m.type === 'audio'));
+                if (!audios.length) {
+                    try {
+                        const loader = window.require('WAWebChatLoadMessages');
+                        if (loader?.loadEarlierMsgs) {
+                            for (let r = 0; r < 3 && !audios.length; r++) {
+                                const carregadas = await loader.loadEarlierMsgs({ chat }).catch(() => null);
+                                if (!carregadas || !carregadas.length) break;
+                                msgs = [...carregadas, ...msgs];
+                                audios = msgs.filter((m) => m && !m.id?.fromMe && (m.type === 'ptt' || m.type === 'audio'));
+                            }
+                        }
+                    } catch {}
+                }
+                const ult = audios[audios.length - 1];
+                return {
+                    chatId: chat.id?._serialized || null,
+                    msgId: ult?.id?._serialized || null,
+                    timestamp: ult?.t || null,
+                    totalMsgs: msgs.length,
+                    totalAudios: audios.length,
+                    tipos: msgs.map((m) => `${m.id?.fromMe ? 'me' : 'cli'}:${m.type}`).slice(-10),
+                };
+            }, variantes.length ? variantes : [digitos]);
+
+            if (!encontrado?.chatId) return responder({ ok: false, erro: `Chat de +${digitos} não encontrado no chip ${CHIP_ID}.` });
+            if (!encontrado.msgId) return responder({ ok: false, erro: `Nenhum áudio recebido encontrado no chat de +${digitos} neste chip (${encontrado.totalMsgs} msgs).` });
+
+            const midia = await baixarAudioMensagem({ id: { _serialized: encontrado.msgId }, from: encontrado.chatId }, encontrado.chatId);
+            if (!midia?.data) return responder({ ok: false, erro: 'Falha ao baixar/descriptografar o arquivo de áudio do WhatsApp.' });
+
+            const transcrito = await transcreverAudio(midia.data, midia.mimetype, cmd.country || '');
+            if (cmd.reprocessarLeadId) {
+                const lead = await prisma.lead.findUnique({ where: { id: cmd.reprocessarLeadId } });
+                if (lead) {
+                    await processarResposta(lead, {
+                        id: { _serialized: `reproc-${Date.now()}` },
+                        from: encontrado.chatId,
+                        body: `[Áudio]: ${transcrito}`,
+                        type: 'chat',
+                        timestamp: encontrado.timestamp || Math.floor(Date.now() / 1000),
+                        hasMedia: false,
+                    });
+                }
+            }
+            return responder({ ok: true, transcrito, mimetype: midia.mimetype, timestamp: encontrado.timestamp || null });
+        } catch (err) {
+            return responder({ ok: false, erro: err.message });
+        }
+    }
     if (cmd.tipo !== 'ENVIAR_MSG') return;
     const responder = (payload) => { if (typeof process.send === 'function') process.send({ tipo: 'IPC_RES', reqId: cmd.reqId, chipId: CHIP_ID, ...payload }); };
     if (!whatsappPronto) return responder({ ok: false, erro: `Chip ${CHIP_ID} ainda não está conectado ao WhatsApp.` });
@@ -758,17 +986,65 @@ process.on('message', async (cmd) => {
     }
 });
 
+let ultimoEstadoWa = 'INIT';
+client.on('change_state', (state) => {
+    console.log(`📡 [${CHIP_ID}] Estado WhatsApp: ${ultimoEstadoWa} -> ${state}`);
+    const voltouConectado = state === 'CONNECTED' && ultimoEstadoWa !== 'CONNECTED' && whatsappPronto;
+    ultimoEstadoWa = state;
+    if (voltouConectado) {
+        salvarEstadoChip({ status: 'CONECTADO', numero: client.info?.wid?.user || NUMERO_CHIP, erro: null });
+        // Após queda momentânea do celular/rede, aguarda sincronização e varre respostas perdidas
+        setTimeout(() => verificarRespostasNosChats('pos-oscilacao-1'), 15000);
+        setTimeout(() => verificarRespostasNosChats('pos-oscilacao-2'), 75000);
+    } else if (state === 'TIMEOUT' || state === 'OPENING' || state === 'PAIRING') {
+        salvarEstadoChip({ status: 'REINICIANDO', numero: client.info?.wid?.user || NUMERO_CHIP, erro: `Celular/rede oscilou (${state}) — aguardando reconexão...` });
+    }
+});
+
+let falhasSaude = 0;
+function iniciarWatchdogConexao() {
+    setInterval(async () => {
+        if (!whatsappPronto) return;
+        try {
+            const state = await Promise.race([
+                client.getState(),
+                new Promise((_, rej) => setTimeout(() => rej(new Error('timeout getState')), 15000)),
+            ]);
+            if (state === 'CONNECTED') {
+                falhasSaude = 0;
+                return;
+            }
+            falhasSaude++;
+            console.warn(`⚠️ [${CHIP_ID}] Watchdog: estado=${state} (${falhasSaude}/3).`);
+            if (falhasSaude >= 3) {
+                await encerrarComErroTransitorio(`watchdog:${state}`, new Error(`Sessão travada em ${state}`));
+            }
+        } catch (err) {
+            falhasSaude++;
+            console.warn(`⚠️ [${CHIP_ID}] Watchdog falhou (${falhasSaude}/3): ${err.message}`);
+            if (falhasSaude >= 3) {
+                await encerrarComErroTransitorio('watchdog', err);
+            }
+        }
+    }, 3 * 60 * 1000);
+}
+
 client.once('ready', async () => {
     whatsappPronto = true;
+    ultimoEstadoWa = 'CONNECTED';
     const numeroConectado = client.info?.wid?.user || NUMERO_CHIP;
-    salvarEstadoChip({ status: 'CONECTADO', numero: numeroConectado, pairingCode: null, qrDataUrl: null });
+    salvarEstadoChip({ status: 'CONECTADO', numero: numeroConectado, pairingCode: null, qrDataUrl: null, erro: null });
     if (numeroConectado) {
         await prisma.chip.update({ where: { id: CHIP_ID }, data: { phone: numeroConectado } }).catch(() => {});
     }
     console.log(`✅ [${CHIP_ID} | ${numeroConectado || 'sem-numero'}] WhatsApp conectado e autenticado!`);
     iniciarRotina();
-    setTimeout(verificarRespostasNosChats, 15000);
-    setInterval(verificarRespostasNosChats, 10 * 60 * 1000);
+    iniciarWatchdogConexao();
+    // 3 ondas pós-reconexão (WhatsApp Web sincroniza o histórico do celular ao longo de 1–3 min) + varredura a cada 5 min
+    setTimeout(() => verificarRespostasNosChats('pos-conexao-20s'), 20 * 1000);
+    setTimeout(() => verificarRespostasNosChats('pos-conexao-90s'), 90 * 1000);
+    setTimeout(() => verificarRespostasNosChats('pos-conexao-3min'), 3 * 60 * 1000);
+    setInterval(() => verificarRespostasNosChats('periodica'), 5 * 60 * 1000);
 });
 
 for (const sig of ['SIGINT', 'SIGTERM']) {
@@ -790,7 +1066,7 @@ async function encerrarComErroTransitorio(origem, err) {
 
 process.on('unhandledRejection', (err) => {
     const msg = err?.message || String(err);
-    if (/Execution context was destroyed|Target closed|reading 'Socket'|Session closed/i.test(msg)) {
+    if (/Execution context was destroyed|Target closed|reading 'Socket'|Session closed|detached Frame|Navigating frame was detached/i.test(msg)) {
         encerrarComErroTransitorio('WWebJS', err);
     } else {
         console.error(`❌ [${CHIP_ID}] UnhandledRejection:`, msg);

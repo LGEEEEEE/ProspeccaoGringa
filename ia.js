@@ -181,13 +181,14 @@ If they declined or asked to stop, the draft should be a short polite goodbye.`,
     return JSON.parse(texto);
 }
 
-/** Transcreve um áudio/PTT do WhatsApp usando o Gemini multimodal. */
-async function transcreverAudio(base64, mimeType) {
+/** Transcreve um áudio/PTT do WhatsApp usando o Gemini multimodal (entende sotaques fortes como PT-PT, ES, EN, IT, FR). */
+async function transcreverAudio(base64, mimeType, country = '') {
     const mimeLimpo = String(mimeType || 'audio/ogg').split(';')[0].trim();
+    const dicaIdioma = country ? `The speaker is likely from ${country} (language: ${idiomaDe(country)}). Pay close attention to regional accents (e.g. European/Madeiran Portuguese, British English, Spanish).` : '';
     const texto = await chamarGemini({
         contents: [
             { inlineData: { data: base64, mimeType: mimeLimpo } },
-            { text: 'Transcribe this voice message accurately in its original language. Reply ONLY with the transcription text, no commentary.' },
+            { text: `Transcribe this WhatsApp voice message accurately word-for-word in its original language. ${dicaIdioma} Reply ONLY with the clean transcription text, no timestamps or commentary.` },
         ],
         config: { temperature: 0.1 },
     });

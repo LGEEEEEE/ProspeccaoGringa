@@ -255,6 +255,12 @@ const server = http.createServer(async (req, res) => {
             return json(res, 200, await chipMgr.diagnosticarChip(id));
         }
 
+        const mChipVarrer = p.match(/^\/api\/chips\/([^/]+)\/varrer$/);
+        if (req.method === 'POST' && mChipVarrer) {
+            const id = decodeURIComponent(mChipVarrer[1]);
+            return json(res, 200, await chipMgr.varrerRespostasChip(id));
+        }
+
         const mChipRec = p.match(/^\/api\/chips\/([^/]+)\/reconectar$/);
         if (req.method === 'POST' && mChipRec) {
             const id = decodeURIComponent(mChipRec[1]);
@@ -306,6 +312,20 @@ const server = http.createServer(async (req, res) => {
             const { pdfPath } = await gerarContrato(lead, body.dominio);
             const updated = await prisma.lead.update({ where: { id }, data: { contractPath: pdfPath } });
             return json(res, 200, { ...updated, localPhotos: fotosLocaisDe(updated) });
+        }
+
+        const mAudio = p.match(/^\/api\/leads\/([^/]+)\/transcrever-audio$/);
+        if (req.method === 'POST' && mAudio) {
+            const id = decodeURIComponent(mAudio[1]);
+            const lead = await prisma.lead.findUnique({ where: { id } });
+            if (!lead) return json(res, 404, { error: 'Lead não encontrado' });
+            const resAudio = await chipMgr.transcreverAudioLead(lead.sentByChip, {
+                phone: lead.phone,
+                country: lead.country,
+                reprocessarLeadId: lead.id,
+            });
+            const updated = await prisma.lead.findUnique({ where: { id } });
+            return json(res, 200, { ok: true, chipId: resAudio.chipId, transcrito: resAudio.transcrito, lead: { ...updated, localPhotos: fotosLocaisDe(updated) } });
         }
 
         const mResponder = p.match(/^\/api\/leads\/([^/]+)\/responder$/);
